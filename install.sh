@@ -5,7 +5,7 @@
 # 只负责：环境检查 -> 下载运行包 -> 解压 -> 调用 Rust 二进制完成初始化。
 # 运行包内除 start.sh / menu.sh 两个转发壳外，全部是 Rust 实现。
 
-[ -z "$url" ] && url='https://raw.githubusercontent.com/zhemed/ShellCrash-Rs/main'
+[ -z "$url" ] && url='https://zrco.cc/gh/zhemed/ShellCrash-Rs/main'
 CRASHDIR=${CRASHDIR:-/usr/share/ShellCrash}
 my_alias=${my_alias:-sc}
 PKG='ShellCrash-Rs.tar.gz'

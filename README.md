@@ -45,25 +45,26 @@ Tproxy + iptables + 仅劫持局域网 + 官方 sing-box 内核方案，把全�
 
 ## 安装
 
-### GitHub 直连
-
-```sh
-export url='https://raw.githubusercontent.com/zhemed/ShellCrash-Rs/main' && bash -c "$(curl -kfsSl $url/install.sh)" && . /etc/profile &> /dev/null
-```
-
-### 备用镜像（无法直连 GitHub 时）
+### 推荐：zrco 镜像（国内网络更快）
 
 ```sh
 export url='https://zrco.cc/gh/zhemed/ShellCrash-Rs/main' && bash -c "$(curl -kfsSl $url/install.sh)" && . /etc/profile &> /dev/null
 ```
 
-> 镜像由本项目自建，仅反代本仓库的 GitHub raw 内容；安装后 `update_url` 会指向镜像，
-> 更新与内核/数据库下载同样走镜像。
+> 该镜像由本项目自建（nginx 反代 GitHub raw），安装后 `update_url` 会指向镜像，
+> 更新脚本、内核、数据库下载同样走镜像，并在路径上追加时间戳绕过 GitHub raw 的分支缓存；
+> 按资产固定提交号下载内核/规则集同样可用。镜像配置见 [docs/mirror.md](docs/mirror.md)。
+
+### 备用：GitHub 直连
+
+```sh
+export url='https://raw.githubusercontent.com/zhemed/ShellCrash-Rs/main' && bash -c "$(curl -kfsSl $url/install.sh)" && . /etc/profile &> /dev/null
+```
 
 ### 无 curl 时（wget）
 
 ```sh
-export url='https://raw.githubusercontent.com/zhemed/ShellCrash-Rs/main' && wget -q --no-check-certificate -O /tmp/install.sh $url/install.sh && bash /tmp/install.sh && . /etc/profile &> /dev/null
+export url='https://zrco.cc/gh/zhemed/ShellCrash-Rs/main' && wget -q --no-check-certificate -O /tmp/install.sh $url/install.sh && bash /tmp/install.sh && . /etc/profile &> /dev/null
 ```
 
 安装脚本固定使用：

@@ -111,3 +111,6 @@ CRASHDIR=/usr/share/ShellCrash crash __fw-plan stop   # 停止计划
 4. 不要用 GitHub Actions 交叉编译：本机构建更快，且资产固定提交号与本地提交严格对应
 
 > CI 只用于可选的 PR 检查；构建产物以本地 `tools/release.sh` 为准。
+>
+> 发布后可顺手验证 zrco 镜像（`https://zrco.cc/gh/zhemed/ShellCrash-Rs/main/ShellCrash-Rs.tar.gz`
+> 的 sha256 应与本地一致），镜像配置见 [mirror.md](mirror.md)。

@@ -7,8 +7,8 @@ use crate::util;
 
 /// 运行目录默认值。
 pub const DEFAULT_TMPDIR: &str = "/tmp/ShellCrash";
-/// 默认更新源（本项目仓库 main 分支）。
-pub const DEFAULT_UPDATE_URL: &str = "https://raw.githubusercontent.com/zhemed/ShellCrash-Rs/main";
+/// 默认更新源（本项目自建 zrco 镜像的 main 分支）。
+pub const DEFAULT_UPDATE_URL: &str = "https://zrco.cc/gh/zhemed/ShellCrash-Rs/main";
 /// 默认安装目录。
 pub const DEFAULT_CRASHDIR: &str = "/usr/share/ShellCrash";
 
