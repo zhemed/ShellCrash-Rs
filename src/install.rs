@@ -228,7 +228,7 @@ fn has_global_ipv6() -> bool {
 fn ensure_ip_forward() {
     let path = Path::new("/proc/sys/net/ipv4/ip_forward");
     if util::read_trim(path) == "0" && std::fs::write(path, "1\n").is_err() {
-        let _ = util::status(&util::Cmd::new("sysctl", &["-w", "net.ipv4.ip_forward=1"]));
+        let _ = util::status_quiet(&util::Cmd::new("sysctl", &["-w", "net.ipv4.ip_forward=1"]));
     }
 }
 

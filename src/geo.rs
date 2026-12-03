@@ -72,7 +72,7 @@ pub fn build_ipset_restore(
 fn restore_ipset(ctx: &Ctx, set_name: &str, content: &str) -> bool {
     let file = ctx.tmpdir.join(format!("{set_name}.ipset"));
     let _ = util::write(&file, content);
-    let _ = util::status(&Cmd::new("ipset", &["destroy", set_name]));
+    let _ = util::status_quiet(&Cmd::new("ipset", &["destroy", set_name]));
     let ok = util::run_with_stdin(&Cmd::new("ipset", &["-!", "restore"]), &file);
     let _ = std::fs::remove_file(&file);
     ok

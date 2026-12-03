@@ -1340,10 +1340,10 @@ pub fn plan_stop(ctx: &Ctx, host: &HostIps, probe: &mut dyn Probe) -> Plan {
     plan
 }
 
-/// 执行计划（命令失败忽略，保持与 shell `2>/dev/null` 语义一致）。
+/// 执行计划（命令失败忽略且静默，保持与 shell `2>/dev/null` 语义一致）。
 pub fn apply(plan: &Plan) {
     for cmd in &plan.commands {
-        util::status(cmd);
+        util::status_quiet(cmd);
     }
 }
 

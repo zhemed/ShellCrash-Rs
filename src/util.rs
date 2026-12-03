@@ -107,6 +107,28 @@ pub fn status_env(cmd: &Cmd, envs: &[(String, String)]) -> bool {
     }
 }
 
+/// 静默执行：stdout/stderr 都丢弃（对应 shell 里大量 `>/dev/null 2>&1` 的清理类命令）。
+///
+/// 用于“允许失败”的命令，例如删除不存在的 iptables 链/ipset/路由：
+/// 失败是预期行为，不应把内核/iptables 的报错泄漏到终端。
+pub fn status_quiet(cmd: &Cmd) -> bool {
+    status_env_quiet(cmd, &[])
+}
+
+pub fn status_env_quiet(cmd: &Cmd, envs: &[(String, String)]) -> bool {
+    if dry_run() {
+        eprintln!("[dry-run] {cmd}");
+        return false;
+    }
+    match build_command(cmd, envs, false)
+        .stderr(Stdio::null())
+        .status()
+    {
+        Ok(s) => s.success(),
+        Err(_) => false,
+    }
+}
+
 /// 执行命令并把输出接到当前进程的 stdout/stderr（对应 shell 里直接调用命令）。
 pub fn run_inherit(cmd: &Cmd) -> bool {
     if dry_run() {
