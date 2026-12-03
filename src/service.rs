@@ -126,7 +126,9 @@ pub fn start_legacy(ctx: &Ctx) {
         return;
     }
     let _ = util::mkdir_p(&ctx.tmpdir);
-    if let Ok(pid) = procx::spawn_detached(&argv, false) {
+    // 内核日志落到 TMPDIR/CrashCore.log，便于真机排障
+    let log_path = ctx.tmpdir.join("CrashCore.log");
+    if let Ok(pid) = procx::spawn_detached_with_log(&argv, &log_path) {
         let _ = util::write(&ctx.pid_file(), &format!("{pid}\n"));
     }
 }
