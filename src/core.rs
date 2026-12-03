@@ -121,6 +121,18 @@ pub fn core_find(ctx: &Ctx) -> bool {
     util::file_size(&core) > 2000
 }
 
+/// 嗅探内核类型：CrashCore-Rs（Rust 内核）还是官方 Go 内核。
+///
+/// 用于配置装配时选择兼容分支（IPv4-only / 本地规则集 / udp 等）。
+pub fn detect_kernel_flavor(bin: &Path) -> &'static str {
+    let help = util::combined(&Cmd::new(bin.display().to_string(), &["-h"]));
+    if help.to_ascii_lowercase().contains("rust kernel") {
+        "crashcore"
+    } else {
+        "singbox"
+    }
+}
+
 /// 内核版本（`sing-box version` 输出里含 version 行的第三个字段）。
 pub fn probe_version(bin: &Path) -> Option<String> {
     let text = util::stdout(&Cmd::new(bin.display().to_string(), &["version"]))?;

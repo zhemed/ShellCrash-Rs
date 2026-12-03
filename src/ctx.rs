@@ -248,6 +248,16 @@ impl Ctx {
         }
     }
 
+    /// 内核类型：`crashcore`（CrashCore-Rs）或 `singbox`（官方 Go 内核）。
+    pub fn core_flavor(&self) -> String {
+        self.get_or("core_flavor", "singbox").to_string()
+    }
+
+    /// 当前是否为 CrashCore-Rs（IPv4-only 的 Rust 内核）。
+    pub fn rust_kernel(&self) -> bool {
+        self.core_flavor() == "crashcore"
+    }
+
     pub fn crashcore(&self) -> String {
         let v = self.get_str("crashcore").trim().to_string();
         if v.is_empty() {

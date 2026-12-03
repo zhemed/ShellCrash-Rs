@@ -1,7 +1,7 @@
 # ShellCrash-Rs（Rust 重写版）
 
 基于 [ShellCrash](https://github.com/zhemed/ShellCrash) 1.9.4-ikuai 的 **Rust 重写版**：保留原有的
-Tproxy + iptables + 仅劫持局域网 + 官方 sing-box 内核方案，把全部业务逻辑从 shell 脚本迁移到
+Tproxy + iptables + 仅劫持局域网 + CrashCore-Rs（Rust 重写）内核方案，把全部业务逻辑从 shell 脚本迁移到
 单个静态链接的 Rust 二进制 `crash`。
 
 - 上游参考：`https://github.com/zhemed/ShellCrash`（shell 版，仍可继续使用）
@@ -12,7 +12,10 @@ Tproxy + iptables + 仅劫持局域网 + 官方 sing-box 内核方案，把全�
 
 ## 特性
 
-- 仅服务本机 iKuai（arm64，musl 用户态），官方 SagerNet sing-box 内核（1.13.18，linux-arm64-musl 静态构建）
+- 仅服务本机 iKuai（arm64，musl 用户态）
+- 默认搭载 **CrashCore-Rs**（Rust 重写、IPv4-only 子集内核，兼容 sing-box 1.13.18 配置与 CLI）；
+  启动时按内核二进制自动识别类型——检测到官方 Go 内核（如回滚场景）会自动退回 "::" 监听、
+  remote 规则集等官方配置写法，两种内核共用同一份管理器与用户配置
 - Tproxy 透明代理（TCP + UDP），iptables 后端
 - 仅劫持局域网流量（不改本机流量、无旁路由转发）
 - 支持 IPv6、CN-IP 绕过、QUIC 过滤、局域网黑白名单、常用端口过滤
@@ -141,6 +144,19 @@ tools/pack.sh                  # 只生成运行包 ShellCrash-Rs.tar.gz
 
 交叉编译需要 `rustup target add aarch64-unknown-linux-musl` 与 `gcc-aarch64-linux-gnu`；
 详见 [docs/dev.md](docs/dev.md)。模块与 shell 脚本的对应关系见 [docs/architecture.md](docs/architecture.md)。
+
+## 内核类型与回滚
+
+管理器在每次启动前用 `CrashCore -h` 自动识别内核类型，并写入 `core_flavor`：
+
+| core_flavor | 内核 | 生成配置的差异 |
+|---|---|---|
+| `crashcore`（默认） | CrashCore-Rs（Rust） | 入站监听 `0.0.0.0`、DNS 固定 `ipv4_only`、fakeip 不写 `inet6_range`、`rule_set` 用本地 `ruleset/cn.srs` |
+| `singbox` | 官方 SagerNet sing-box | 入站监听 `::`、按 `ipv6_dns` 选策略、`rule_set` 用 remote URL |
+
+回滚到官方 Go 内核：把 `bin/singbox/singbox-linux-arm64.tar.gz`（官方包）放到
+`/usr/share/ShellCrash/CrashCore.tar.gz`，删除 `/tmp/ShellCrash/CrashCore` 后
+`crash -s restart` 即可；管理器会自动切回 `singbox` 分支。
 
 ## 从 shell 版升级
 

@@ -161,10 +161,11 @@ fn build_hosts(_ctx: &Ctx) -> Value {
 }
 
 fn build_dns(ctx: &Ctx, outbounds: &Value) -> Value {
-    let strategy = if ctx.ipv6_dns() {
-        "prefer_ipv4"
-    } else {
+    // CrashCore-Rs 为 IPv4-only：DNS 策略固定 ipv4_only
+    let strategy = if ctx.rust_kernel() || !ctx.ipv6_dns() {
         "ipv4_only"
+    } else {
+        "prefer_ipv4"
     };
     let auto_detour = pick_auto_detour(outbounds);
     let fake = load_fake_ip_filters(ctx);
@@ -206,12 +207,20 @@ fn build_dns(ctx: &Ctx, outbounds: &Value) -> Value {
         "domain_resolver": "dns_resolver",
     }));
 
-    servers.push(json!({
+    let mut fakeip = json!({
         "tag": "dns_fakeip",
         "type": "fakeip",
         "inet4_range": "28.0.0.0/8",
-        "inet6_range": "fc00::/16",
-    }));
+    });
+    if !ctx.rust_kernel() {
+        if let Some(obj) = fakeip.as_object_mut() {
+            obj.insert(
+                "inet6_range".to_string(),
+                Value::String("fc00::/16".to_string()),
+            );
+        }
+    }
+    servers.push(fakeip);
 
     servers.push(json!({
         "tag": "dns_resolver",
@@ -326,6 +335,19 @@ pub fn pick_auto_detour(outbounds: &Value) -> Option<String> {
 }
 
 fn build_rule_set(ctx: &Ctx) -> Value {
+    if ctx.rust_kernel() {
+        // CrashCore-Rs 只支持本地 .srs（资产在 $BINDIR/ruleset/cn.srs）
+        return json!({
+            "route": {
+                "rule_set": [{
+                    "tag": "cn",
+                    "type": "local",
+                    "format": "binary",
+                    "path": ctx.ruleset_dir().join("cn.srs").display().to_string()
+                }]
+            }
+        });
+    }
     let url = format!(
         "{}/{}/bin/geodata/srs_geosite_cn.srs",
         ctx.repo_base_url(),
@@ -359,7 +381,9 @@ fn build_add_route(ctx: &Ctx) -> Value {
 }
 
 fn build_inbounds(ctx: &Ctx) -> Value {
-    let mut mixed = json!({"type": "mixed", "tag": "mixed-in", "listen": "::"});
+    // CrashCore-Rs 只支持 IPv4，监听地址必须显式 0.0.0.0
+    let listen = if ctx.rust_kernel() { "0.0.0.0" } else { "::" };
+    let mut mixed = json!({"type": "mixed", "tag": "mixed-in", "listen": listen});
     let auth = ctx.authentication();
     if !auth.is_empty() {
         let (username, password) = match auth.split_once(':') {
@@ -385,13 +409,13 @@ fn build_inbounds(ctx: &Ctx) -> Value {
             {
                 "type": "direct",
                 "tag": "dns-in",
-                "listen": "::",
+                "listen": listen,
                 "listen_port": ctx.dns_port(),
             },
             {
                 "type": "tproxy",
                 "tag": "tproxy-in",
-                "listen": "::",
+                "listen": listen,
                 "listen_port": ctx.tproxy_port(),
             }
         ]
@@ -753,6 +777,27 @@ pub fn singbox_check(ctx: &mut Ctx) -> bool {
     let core_ok = core::check_core(ctx);
     if !core_ok {
         // 与原脚本一致：继续尝试，由后续启动流程报错
+    }
+    // 按实际内核类型选择兼容配置分支（官方 Go 内核 / CrashCore-Rs）
+    let core_bin = ctx.core_bin();
+    if util::file_size(&core_bin) > 0 {
+        let flavor = core::detect_kernel_flavor(&core_bin);
+        if ctx.core_flavor() != flavor {
+            ctx.set("core_flavor", flavor);
+            ctx.save_cfg();
+            logx::log(
+                ctx,
+                &format!(
+                    "检测到内核类型：{}",
+                    if flavor == "crashcore" {
+                        "CrashCore-Rs（Rust，IPv4-only）"
+                    } else {
+                        "sing-box 官方 Go 内核"
+                    }
+                ),
+                None,
+            );
+        }
     }
     if !user_jsons_has_tag(ctx, "cn") {
         geo::check_geo(ctx, "ruleset/cn.srs", "srs_geosite_cn.srs");
