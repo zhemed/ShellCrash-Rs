@@ -1,0 +1,149 @@
+# ShellCrash-Rs（Rust 重写版）
+
+基于 [ShellCrash](https://github.com/zhemed/ShellCrash) 1.9.4-ikuai 的 **Rust 重写版**：保留原有的
+Tproxy + iptables + 仅劫持局域网 + 官方 sing-box 内核方案，把全部业务逻辑从 shell 脚本迁移到
+单个静态链接的 Rust 二进制 `crash`。
+
+- 上游参考：`https://github.com/zhemed/ShellCrash`（shell 版，仍可继续使用）
+- 本仓库：`https://github.com/zhemed/ShellCrash-Rs`（Rust 版）
+
+> 运行包内只有 `crash` 二进制、两个兼容转发壳（`start.sh` / `menu.sh`）和公共列表；
+> 配置格式、安装目录、命令入口、开机自启约定与 shell 版保持一致，可原地升级/回退。
+
+## 特性
+
+- 仅服务本机 iKuai（arm64，musl 用户态），官方 SagerNet sing-box 内核（1.13.18，linux-arm64-musl 静态构建）
+- Tproxy 透明代理（TCP + UDP），iptables 后端
+- 仅劫持局域网流量（不改本机流量、无旁路由转发）
+- 支持 IPv6、CN-IP 绕过、QUIC 过滤、局域网黑白名单、常用端口过滤
+- 与 iKuai 平台集成：`/init` 启动钩子，按平台约定开机自启
+- 开机自启：平台 init 调用 `start.sh start`（iKuai 的 `/init`），尊重 `.dis_startup`
+- 内核、CN-IP、规则集等资源均由本仓库托管，更新源固定为本仓库
+- 配置装配（DNS fake-ip、路由规则、出站合并、自定义 jsons 覆盖/校验）全部由 Rust 实现，并保留
+  `sing-box check` 兜底校验
+
+## 与 shell 版的差异
+
+| 项 | Rust 版 | shell 版 |
+|---|---|---|
+| 运行时 | 单个 aarch64-musl 静态二进制 | 30+ 个 shell 脚本 |
+| 入口 | `crash`（`-s start/stop/restart`、`-i`、`-u`、无参数进菜单） | `menu.sh` / `start.sh` / `init.sh` |
+| 配置装配 | `serde_json` 结构化处理，语义等价 | sed/awk 文本处理 |
+| 外部命令 | 同样的 curl/wget/tar/gzip/iptables/ipset/ip | 同左 |
+| 配置/目录 | 完全兼容（`configs/ShellCrash.cfg`、`configs/command.env`、`jsons/`、`/tmp/ShellCrash`） | 同左 |
+| 兼容壳 | 仅 `start.sh`、`menu.sh` 两行转发脚本 | 无 |
+| 开机自启 | 与 shell 版相同的受管块约定 | 同左 |
+
+## 环境要求
+
+- **root 权限（uid = 0）**
+- 依赖：`curl` 或 `wget`、`tar`、`gzip`；`iptables`（需 TPROXY 模块）、`ipset`；可选 `netstat`
+- 架构：仅 arm64 / aarch64，musl 或 glibc 用户态均可（二进制静态链接）
+
+> **关于 root**：本机（iKuai KVM）SSH 登录用户是 `sshd`，但 uid 为 0，**没有 sudo、也没有 root 账号**。
+> 直接在当前登录会话里粘贴执行即可，**不需要** `sudo -i`、`su` 或切换用户。
+
+## 安装
+
+### GitHub 直连
+
+```sh
+export url='https://raw.githubusercontent.com/zhemed/ShellCrash-Rs/main' && bash -c "$(curl -kfsSl $url/install.sh)" && . /etc/profile &> /dev/null
+```
+
+### 备用镜像（无法直连 GitHub 时）
+
+```sh
+export url='https://zrco.cc/gh/zhemed/ShellCrash-Rs/main' && bash -c "$(curl -kfsSl $url/install.sh)" && . /etc/profile &> /dev/null
+```
+
+> 镜像由本项目自建，仅反代本仓库的 GitHub raw 内容；安装后 `update_url` 会指向镜像，
+> 更新与内核/数据库下载同样走镜像。
+
+### 无 curl 时（wget）
+
+```sh
+export url='https://raw.githubusercontent.com/zhemed/ShellCrash-Rs/main' && wget -q --no-check-certificate -O /tmp/install.sh $url/install.sh && bash /tmp/install.sh && . /etc/profile &> /dev/null
+```
+
+安装脚本固定使用：
+
+- 安装目录：`/usr/share/ShellCrash`（可用环境变量 `CRASHDIR` 覆盖）
+- 命令别名：默认 `sc`（可用环境变量 `my_alias` 覆盖，如 `my_alias=crash`）
+
+## 使用
+
+```sh
+crash        # 进入对话菜单（按安装时选择的别名调用）
+crash -h     # 查看帮助
+crash -s start|stop|restart   # 服务启停
+crash -i     # 重新初始化运行目录（幂等）
+crash -u     # 卸载
+```
+
+安装后 Tproxy + iptables + 仅劫持局域网的配置已自动完成，导入配置文件（菜单 5）后启动即可。
+
+配置文件目录：安装时选择的 `$CRASHDIR`（如 `/usr/share/ShellCrash`）。
+
+## 开机自启
+
+- 平台 init 调用
+
+  ```sh
+  "$CRASHDIR"/start.sh start
+  ```
+
+  `start.sh` 是兼容转发壳，实际执行 `crash -s start`。
+  ShellCrash 会自动识别该启动钩子（也支持在「启动设置 → 3 平台启动钩子」中指定 `boot_hook` 文件）。
+  平台约定与 `.dis_startup` 语义见 [docs/autostart.md](docs/autostart.md)。
+
+## 目录结构
+
+```
+/usr/share/ShellCrash/
+├── crash                  # Rust 主程序（aarch64-musl 静态链接）
+├── start.sh               # 兼容转发壳：exec crash -s "$@"
+├── menu.sh                # 兼容转发壳：exec crash "$@"
+├── version                # 管理脚本版本
+├── assets.conf            # 打包时注入的资产固定提交号
+├── configs/
+│   ├── ShellCrash.cfg     # 主配置（与 shell 版格式相同）
+│   ├── command.env        # 运行目录与启动命令
+│   ├── fake_ip_filter.list
+│   ├── fallback_filter.list
+│   ├── mac / ip_filter    # 局域网过滤列表
+├── jsons/                 # 用户配置与自定义 json 覆盖
+└── ruleset/               # 规则集文件
+```
+
+运行目录：`/tmp/ShellCrash`（`TMPDIR` 可配置）
+
+```
+/tmp/ShellCrash/
+├── CrashCore              # 由 BINDIR/CrashCore.gz 解压的内核
+├── jsons/                 # 启动时生成的 sing-box 配置片段
+├── ShellCrash.log         # 运行日志
+├── shellcrash.pid         # 内核 pid
+└── crash_start_time       # 启动时间
+```
+
+## 开发与构建
+
+```sh
+cargo test                     # 单元 + 集成测试
+tools/build.sh                 # 交叉编译 aarch64-unknown-linux-musl → dist/crash
+tools/pack.sh                  # 生成运行包 ShellCrash-Rs.tar.gz
+```
+
+交叉编译需要 `rustup target add aarch64-unknown-linux-musl` 与 `gcc-aarch64-linux-gnu`；
+详见 [docs/dev.md](docs/dev.md)。模块与 shell 脚本的对应关系见 [docs/architecture.md](docs/architecture.md)。
+
+## 从 shell 版升级
+
+直接用本仓库的 `install.sh` 覆盖安装即可：安装脚本会先停止旧服务，再解压新的运行包并执行
+`crash -i` 初始化。已有的 `configs/ShellCrash.cfg`、`configs/command.env`、`jsons/`、`ruleset/`
+会被保留并继续使用（初始化是幂等的，只补齐缺失项）。
+
+## 许可
+
+GPLv3，见 [LICENSE.txt](LICENSE.txt)。

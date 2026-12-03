@@ -1,0 +1,12 @@
+{
+  "dns": {
+    "servers": [
+      { "tag": "dns_proxy", "type": "udp", "server": "1.1.1.1", "server_port": 53, "routing_mark": 7894, "detour": "🚀 节点选择" },
+      { "tag": "dns_direct", "type": "udp", "server": "223.5.5.5", "server_port": 53, "routing_mark": 7894 },
+      { "tag": "dns_resolver", "type": "udp", "server": "223.5.5.5", "server_port": 53, "routing_mark": 7894 }
+    ],
+    "rules": [],
+    "final": "dns_proxy",
+    "strategy": "prefer_ipv4"
+  }
+}

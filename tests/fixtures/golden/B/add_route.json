@@ -1,0 +1,10 @@
+{
+  "route": {
+	"default_domain_resolver": "dns_resolver",
+    "default_mark": 7894,
+	"rules": [
+	  { "inbound": [ "dns-in" ], "action": "hijack-dns" }
+	  
+	]
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "route": {
+    "rules": [
+      {
+        "outbound": "DIRECT"
+      },
+      {
+        "protocol": "dns",
+        "outbound": "DIRECT"
+      }
+    ],
+    "final": "🚀 节点选择",
+    "auto_detect_interface": false
+  }
+}

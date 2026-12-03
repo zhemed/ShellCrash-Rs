@@ -1,0 +1,6 @@
+{
+  "outbounds": [
+	
+	{ "tag": "REJECT", "type": "block" }
+  ]
+}

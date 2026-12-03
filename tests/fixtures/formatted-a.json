@@ -1,0 +1,50 @@
+{
+  "outbounds": [
+    {
+      "type": "selector",
+      "tag": "🚀 节点选择",
+      "outbounds": [
+        "自动选择"
+      ]
+    },
+    {
+      "type": "urltest",
+      "tag": "自动选择",
+      "outbounds": [
+        "测试节点"
+      ],
+      "url": "http://www.gstatic.com/generate_204",
+      "interval": "10m0s",
+      "tolerance": 50
+    },
+    {
+      "type": "hysteria2",
+      "tag": "测试节点",
+      "server": "example.com",
+      "server_port": 443,
+      "up_mbps": 100,
+      "down_mbps": 100,
+      "password": "test-only-password",
+      "tls": {
+        "enabled": true,
+        "server_name": "example.com",
+        "alpn": "h3"
+      }
+    }
+  ],
+  "route": {
+    "rules": [
+      {
+        "process_name": "curl",
+        "outbound": "DIRECT"
+      },
+      {
+        "protocol": "dns",
+        "outbound": "DIRECT"
+      }
+    ],
+    "final": "🚀 节点选择",
+    "auto_detect_interface": true
+  }
+}
+

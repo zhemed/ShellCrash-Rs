@@ -1,0 +1,33 @@
+name: Bug report
+description: Create a report to help us improve
+title: "[Bug] "
+body:
+  - type: checkboxes
+    id: ensure
+    attributes:
+      label: Verify steps
+      description: "
+在提交之前，请确认
+Please verify that you've followed these steps
+"
+      options:
+        - label: "
+我已经在 [Issue Tracker](https://github.com/zhemed/ShellCrash-Rs/issues) 中找过我要提出的问题
+I have searched the [issue tracker](https://github.com/zhemed/ShellCrash-Rs/issues) for a related issue.
+"
+          required: true
+        - label: "
+我已经使用最新版本测试过，问题依旧存在
+I have tested using the latest version, and the issue still exists.
+"
+          required: true
+        - label: "
+我已经仔细阅读过 [项目主页](https://github.com/zhemed/ShellCrash-Rs) 说明并无法自行解决问题
+"
+          required: true
+  - type: textarea
+    attributes:
+      label: Description
+      description: 请详细描述问题现象、复现步骤以及你的设备信息（`uname -a` 输出）。
+    validations:
+      required: true

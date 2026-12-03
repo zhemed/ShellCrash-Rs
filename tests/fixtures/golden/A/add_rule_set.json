@@ -1,0 +1,13 @@
+{
+  "route": {
+    "rule_set": [
+      {
+        "tag": "cn",
+        "type": "remote",
+        "format": "binary",
+        "url": "https://raw.githubusercontent.com/zhemed/ShellCrash-Rs/testcommit/bin/geodata/srs_geosite_cn.srs",
+        "download_detour": "DIRECT"
+      }
+    ]
+  }
+}

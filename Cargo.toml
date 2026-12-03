@@ -1,0 +1,27 @@
+[package]
+name = "shellcrash"
+version = "2.0.0"
+edition = "2021"
+rust-version = "1.75"
+license = "GPL-3.0-only"
+description = "ShellCrash-Rs：ShellCrash 的 Rust 重写版（iKuai / arm64 / Tproxy + iptables + sing-box）"
+repository = "https://github.com/zhemed/ShellCrash-Rs"
+readme = "README.md"
+
+[lib]
+name = "shellcrash"
+path = "src/lib.rs"
+
+[[bin]]
+name = "crash"
+path = "src/main.rs"
+
+[dependencies]
+serde_json = "1"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
