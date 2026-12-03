@@ -284,6 +284,9 @@ fn jump_args(ctx: &Ctx) -> Vec<String> {
 /// 生成防火墙启动计划。
 pub fn plan_start(ctx: &Ctx, host: &HostIps, probe: &mut dyn Probe) -> Plan {
     let mut plan = Plan::default();
+    // 对应 fw_iptables.sh 顶层的 `iptable='iptables -w'` / `ip6table='ip6tables -w'`
+    let w4 = probe.iptables_has_w();
+    let w6 = probe.ip6tables_has_w() && probe.has_cmd("ip6tables");
     let macfilter = ctx.macfilter_type();
     let mac_list = read_list(ctx, "mac");
     let ipfilter = read_list(ctx, "ip_filter");
@@ -291,260 +294,7 @@ pub fn plan_start(ctx: &Ctx, host: &HostIps, probe: &mut dyn Probe) -> Plan {
     let cn_ip_route = ctx.is_on("cn_ip_route");
     let common_ports = ctx.common_ports_on();
 
-    // 1. fw_wan：公网访问防火墙（默认开启；fw_wan=OFF 时跳过）
-    if ctx.get_str("fw_wan") != "OFF" {
-        let reject_ports = ctx.mix_port().to_string();
-        for proto in ["tcp", "udp"] {
-            plan.ipt(
-                Family::V4,
-                false,
-                vec![
-                    "-I".into(),
-                    "INPUT".into(),
-                    "-p".into(),
-                    proto.into(),
-                    "-m".into(),
-                    "multiport".into(),
-                    "--dports".into(),
-                    reject_ports.clone(),
-                    "-j".into(),
-                    "REJECT".into(),
-                ],
-            );
-            if probe.has_cmd("ip6tables") {
-                plan.ipt(
-                    Family::V6,
-                    false,
-                    vec![
-                        "-I".into(),
-                        "INPUT".into(),
-                        "-p".into(),
-                        proto.into(),
-                        "-m".into(),
-                        "multiport".into(),
-                        "--dports".into(),
-                        reject_ports.clone(),
-                        "-j".into(),
-                        "REJECT".into(),
-                    ],
-                );
-            }
-        }
-        for ip in &host.ipv4 {
-            plan.ipt(
-                Family::V4,
-                false,
-                vec![
-                    "-I".into(),
-                    "INPUT".into(),
-                    "-s".into(),
-                    ip.clone(),
-                    "-j".into(),
-                    "ACCEPT".into(),
-                ],
-            );
-        }
-        if probe.has_cmd("ip6tables") {
-            for ip in &host.ipv6 {
-                plan.ipt(
-                    Family::V6,
-                    false,
-                    vec![
-                        "-I".into(),
-                        "INPUT".into(),
-                        "-s".into(),
-                        ip.clone(),
-                        "-j".into(),
-                        "ACCEPT".into(),
-                    ],
-                );
-            }
-        }
-        plan.ipt(
-            Family::V4,
-            false,
-            vec![
-                "-I".into(),
-                "INPUT".into(),
-                "-i".into(),
-                "lo".into(),
-                "-j".into(),
-                "ACCEPT".into(),
-            ],
-        );
-        if probe.has_cmd("ip6tables") {
-            plan.ipt(
-                Family::V6,
-                false,
-                vec![
-                    "-I".into(),
-                    "INPUT".into(),
-                    "-i".into(),
-                    "lo".into(),
-                    "-j".into(),
-                    "ACCEPT".into(),
-                ],
-            );
-        }
-    }
-
-    // 2. Tproxy：仅劫持局域网流量
-    plan.push(Cmd::new("modprobe", &["xt_TPROXY"]));
-    if probe.supports_tproxy(Family::V4) {
-        plan_route(
-            &mut plan,
-            ctx,
-            Family::V4,
-            "mangle",
-            "PREROUTING",
-            "shellcrash_mark",
-            host,
-            &mac_list,
-            &ipfilter,
-            &dns_mod,
-            cn_ip_route,
-            common_ports,
-            &macfilter,
-            probe,
-        );
-    } else {
-        plan.warnings.push((
-            "当前设备内核可能缺少kmod_ipt_tproxy模块支持，已放弃启动相关规则！".to_string(),
-            Some(31),
-        ));
-    }
-    if ctx.ipv6_redir() {
-        if probe.supports_tproxy(Family::V6) {
-            plan_route(
-                &mut plan,
-                ctx,
-                Family::V6,
-                "mangle",
-                "PREROUTING",
-                "shellcrashv6_mark",
-                host,
-                &mac_list,
-                &ipfilter,
-                &dns_mod,
-                cn_ip_route,
-                common_ports,
-                &macfilter,
-                probe,
-            );
-        } else {
-            plan.warnings.push((
-                "当前设备内核可能缺少kmod_ipt_tproxy或者xt_mark模块支持，已放弃启动相关规则！"
-                    .to_string(),
-                Some(31),
-            ));
-        }
-    }
-
-    // 3. DNS 劫持
-    plan_dns(
-        &mut plan,
-        ctx,
-        Family::V4,
-        "PREROUTING",
-        "shellcrash_dns",
-        host,
-        &mac_list,
-        &ipfilter,
-        &macfilter,
-        probe,
-    );
-    let ip6tables_ok = probe.has_cmd("ip6tables");
-    if ip6tables_ok && probe.supports_redirect(Family::V6) {
-        plan_dns(
-            &mut plan,
-            ctx,
-            Family::V6,
-            "PREROUTING",
-            "shellcrashv6_dns",
-            host,
-            &mac_list,
-            &ipfilter,
-            &macfilter,
-            probe,
-        );
-    } else if ip6tables_ok {
-        plan.ipt(
-            Family::V6,
-            false,
-            vec![
-                "-I".into(),
-                "INPUT".into(),
-                "-p".into(),
-                "tcp".into(),
-                "--dport".into(),
-                "53".into(),
-                "-j".into(),
-                "REJECT".into(),
-            ],
-        );
-        plan.ipt(
-            Family::V6,
-            false,
-            vec![
-                "-I".into(),
-                "INPUT".into(),
-                "-p".into(),
-                "udp".into(),
-                "--dport".into(),
-                "53".into(),
-                "-j".into(),
-                "REJECT".into(),
-            ],
-        );
-    }
-
-    // 4. 屏蔽 QUIC
-    if ctx.get_str("quic_rj") == "ON" {
-        let mut cn4: Vec<String> = Vec::new();
-        let mut cn6: Vec<String> = Vec::new();
-        if dns_mod != "fake-ip" && cn_ip_route {
-            cn4 = vec![
-                "-m".into(),
-                "set".into(),
-                "!".into(),
-                "--match-set".into(),
-                "cn_ip".into(),
-                "dst".into(),
-            ];
-            cn6 = vec![
-                "-m".into(),
-                "set".into(),
-                "!".into(),
-                "--match-set".into(),
-                "cn_ip6".into(),
-                "dst".into(),
-            ];
-        }
-        let mut args = vec![
-            "-I".into(),
-            "INPUT".into(),
-            "-p".into(),
-            "udp".into(),
-            "--dport".into(),
-            "443".into(),
-        ];
-        args.extend(cn4);
-        args.extend(["-j".into(), "REJECT".into()]);
-        plan.ipt(Family::V4, false, args);
-        let mut args = vec![
-            "-I".into(),
-            "INPUT".into(),
-            "-p".into(),
-            "udp".into(),
-            "--dport".into(),
-            "443".into(),
-        ];
-        args.extend(cn6);
-        args.extend(["-j".into(), "REJECT".into()]);
-        plan.ipt(Family::V6, false, args);
-    }
-
-    // 5. policy routing（Tproxy）
+    // 1. policy routing（Tproxy）
     plan.push(Cmd::new(
         "ip",
         &[
@@ -596,6 +346,260 @@ pub fn plan_start(ctx: &Ctx, host: &HostIps, probe: &mut dyn Probe) -> Plan {
                 &(ctx.table() + 1).to_string(),
             ],
         ));
+    }
+
+    // 2. fw_wan：公网访问防火墙（默认开启；fw_wan=OFF 时跳过）
+    if ctx.get_str("fw_wan") != "OFF" {
+        let reject_ports = ctx.mix_port().to_string();
+        for proto in ["tcp", "udp"] {
+            plan.ipt(
+                Family::V4,
+                w4,
+                vec![
+                    "-I".into(),
+                    "INPUT".into(),
+                    "-p".into(),
+                    proto.into(),
+                    "-m".into(),
+                    "multiport".into(),
+                    "--dports".into(),
+                    reject_ports.clone(),
+                    "-j".into(),
+                    "REJECT".into(),
+                ],
+            );
+            if probe.has_cmd("ip6tables") {
+                plan.ipt(
+                    Family::V6,
+                    w6,
+                    vec![
+                        "-I".into(),
+                        "INPUT".into(),
+                        "-p".into(),
+                        proto.into(),
+                        "-m".into(),
+                        "multiport".into(),
+                        "--dports".into(),
+                        reject_ports.clone(),
+                        "-j".into(),
+                        "REJECT".into(),
+                    ],
+                );
+            }
+        }
+        for ip in &host.ipv4 {
+            plan.ipt(
+                Family::V4,
+                w4,
+                vec![
+                    "-I".into(),
+                    "INPUT".into(),
+                    "-s".into(),
+                    ip.clone(),
+                    "-j".into(),
+                    "ACCEPT".into(),
+                ],
+            );
+        }
+        if probe.has_cmd("ip6tables") {
+            for ip in &host.ipv6 {
+                plan.ipt(
+                    Family::V6,
+                    w6,
+                    vec![
+                        "-I".into(),
+                        "INPUT".into(),
+                        "-s".into(),
+                        ip.clone(),
+                        "-j".into(),
+                        "ACCEPT".into(),
+                    ],
+                );
+            }
+        }
+        plan.ipt(
+            Family::V4,
+            w4,
+            vec![
+                "-I".into(),
+                "INPUT".into(),
+                "-i".into(),
+                "lo".into(),
+                "-j".into(),
+                "ACCEPT".into(),
+            ],
+        );
+        if probe.has_cmd("ip6tables") {
+            plan.ipt(
+                Family::V6,
+                w6,
+                vec![
+                    "-I".into(),
+                    "INPUT".into(),
+                    "-i".into(),
+                    "lo".into(),
+                    "-j".into(),
+                    "ACCEPT".into(),
+                ],
+            );
+        }
+    }
+
+    // 3. Tproxy：仅劫持局域网流量
+    plan.push(Cmd::new("modprobe", &["xt_TPROXY"]));
+    if probe.supports_tproxy(Family::V4) {
+        plan_route(
+            &mut plan,
+            ctx,
+            Family::V4,
+            "mangle",
+            "PREROUTING",
+            "shellcrash_mark",
+            host,
+            &mac_list,
+            &ipfilter,
+            &dns_mod,
+            cn_ip_route,
+            common_ports,
+            &macfilter,
+            probe,
+        );
+    } else {
+        plan.warnings.push((
+            "当前设备内核可能缺少kmod_ipt_tproxy模块支持，已放弃启动相关规则！".to_string(),
+            Some(31),
+        ));
+    }
+    if ctx.ipv6_redir() {
+        if probe.supports_tproxy(Family::V6) {
+            plan_route(
+                &mut plan,
+                ctx,
+                Family::V6,
+                "mangle",
+                "PREROUTING",
+                "shellcrashv6_mark",
+                host,
+                &mac_list,
+                &ipfilter,
+                &dns_mod,
+                cn_ip_route,
+                common_ports,
+                &macfilter,
+                probe,
+            );
+        } else {
+            plan.warnings.push((
+                "当前设备内核可能缺少kmod_ipt_tproxy或者xt_mark模块支持，已放弃启动相关规则！"
+                    .to_string(),
+                Some(31),
+            ));
+        }
+    }
+
+    // 4. DNS 劫持
+    plan_dns(
+        &mut plan,
+        ctx,
+        Family::V4,
+        "PREROUTING",
+        "shellcrash_dns",
+        host,
+        &mac_list,
+        &ipfilter,
+        &macfilter,
+        probe,
+    );
+    let ip6tables_ok = probe.has_cmd("ip6tables");
+    if ip6tables_ok && probe.supports_redirect(Family::V6) {
+        plan_dns(
+            &mut plan,
+            ctx,
+            Family::V6,
+            "PREROUTING",
+            "shellcrashv6_dns",
+            host,
+            &mac_list,
+            &ipfilter,
+            &macfilter,
+            probe,
+        );
+    } else {
+        // 与原脚本一致：ip6tables 不支持 REDIRECT 时退回 REJECT（命令不存在也会静默失败）
+        plan.ipt(
+            Family::V6,
+            w6,
+            vec![
+                "-I".into(),
+                "INPUT".into(),
+                "-p".into(),
+                "tcp".into(),
+                "--dport".into(),
+                "53".into(),
+                "-j".into(),
+                "REJECT".into(),
+            ],
+        );
+        plan.ipt(
+            Family::V6,
+            w6,
+            vec![
+                "-I".into(),
+                "INPUT".into(),
+                "-p".into(),
+                "udp".into(),
+                "--dport".into(),
+                "53".into(),
+                "-j".into(),
+                "REJECT".into(),
+            ],
+        );
+    }
+
+    // 5. 屏蔽 QUIC
+    if ctx.get_str("quic_rj") == "ON" {
+        let mut cn4: Vec<String> = Vec::new();
+        let mut cn6: Vec<String> = Vec::new();
+        if dns_mod != "fake-ip" && cn_ip_route {
+            cn4 = vec![
+                "-m".into(),
+                "set".into(),
+                "!".into(),
+                "--match-set".into(),
+                "cn_ip".into(),
+                "dst".into(),
+            ];
+            cn6 = vec![
+                "-m".into(),
+                "set".into(),
+                "!".into(),
+                "--match-set".into(),
+                "cn_ip6".into(),
+                "dst".into(),
+            ];
+        }
+        let mut args = vec![
+            "-I".into(),
+            "INPUT".into(),
+            "-p".into(),
+            "udp".into(),
+            "--dport".into(),
+            "443".into(),
+        ];
+        args.extend(cn4);
+        args.extend(["-j".into(), "REJECT".into()]);
+        plan.ipt(Family::V4, w4, args);
+        let mut args = vec![
+            "-I".into(),
+            "INPUT".into(),
+            "-p".into(),
+            "udp".into(),
+            "--dport".into(),
+            "443".into(),
+        ];
+        args.extend(cn6);
+        args.extend(["-j".into(), "REJECT".into()]);
+        plan.ipt(Family::V6, w6, args);
     }
 
     // 6. 移除 openwrt-dnsmasq 的 DNS 重定向
@@ -924,8 +928,9 @@ fn plan_dns(
     }
     let whitelist_active = macfilter == "白名单" && (!mac_list.is_empty() || !ipfilter.is_empty());
     if whitelist_active {
-        for proto in ["tcp", "udp"] {
-            for mac in mac_list {
+        // 与原脚本一致：按设备逐条添加 tcp、udp 规则
+        for mac in mac_list {
+            for proto in ["tcp", "udp"] {
                 push(vec![
                     "-t".into(),
                     "nat".into(),
@@ -943,8 +948,10 @@ fn plan_dns(
                     dns_port.clone(),
                 ]);
             }
-            if matches!(family, Family::V4) {
-                for ip in ipfilter {
+        }
+        if matches!(family, Family::V4) {
+            for ip in ipfilter {
+                for proto in ["tcp", "udp"] {
                     push(vec![
                         "-t".into(),
                         "nat".into(),
@@ -963,8 +970,8 @@ fn plan_dns(
             }
         }
     } else {
-        for proto in ["tcp", "udp"] {
-            for ip in &host_ips {
+        for ip in &host_ips {
+            for proto in ["tcp", "udp"] {
                 push(vec![
                     "-t".into(),
                     "nat".into(),
@@ -1543,6 +1550,165 @@ mod tests {
             .any(|(m, _)| m.contains("kmod_ipt_tproxy")));
         let all: Vec<String> = plan.commands.iter().map(|c| c.to_string()).collect();
         assert!(!all.join("\n").contains("-N shellcrash_mark"));
+    }
+
+    /// 生成 "prog|arg1|arg2" 形式的可比较文本（与 shell 参考日志一致）。
+    fn plan_lines(plan: &Plan) -> String {
+        let mut out = String::new();
+        for cmd in &plan.commands {
+            out.push_str(&cmd.prog);
+            for arg in &cmd.args {
+                out.push('|');
+                out.push_str(arg);
+            }
+            out.push('\n');
+        }
+        out
+    }
+
+    const BASE_CFG: &str = "\
+firewall_mod=iptables
+redir_mod=Tproxy模式
+firewall_area=1
+crashcore=singbox
+dns_mod=mix
+update_url=https://raw.githubusercontent.com/zhemed/ShellCrash-Rs/main
+mix_port=7890
+redir_port=7892
+tproxy_port=7893
+dns_port=1053
+fwmark=7892
+table=100
+dns_nameserver='223.5.5.5'
+dns_fallback='1.1.1.1'
+dns_resolver='223.5.5.5'
+multiport='22,80,443,8080,8443'
+quic_rj=ON
+cn_ip_route=ON
+";
+
+    /// 构造与 shell 参考环境一致的 Ctx（含 mac/ip_filter/cn 文件）。
+    fn golden_ctx(tag: &str, extra: &str) -> Ctx {
+        let dir = std::env::temp_dir().join(format!("sc-fw-golden-{tag}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let _ = std::fs::create_dir_all(dir.join("configs"));
+        let _ = std::fs::write(dir.join("configs/mac"), "aa:bb:cc:dd:ee:ff\n");
+        let _ = std::fs::write(dir.join("configs/ip_filter"), "192.168.1.100\n");
+        let _ = std::fs::write(dir.join("cn_ip.txt"), "192.168.1.0/24\n");
+        let _ = std::fs::write(dir.join("cn_ipv6.txt"), "2001:250::/30\n");
+        let mut cfg = Conf::parse(BASE_CFG);
+        for line in extra.lines() {
+            if let Some((k, v)) = line.split_once('=') {
+                cfg.set(k, v);
+            }
+        }
+        Ctx {
+            crashdir: dir.clone(),
+            cfg,
+            env: Conf::parse(""),
+            assets: Conf::new(),
+            tmpdir: dir.join("tmp"),
+            bindir: dir,
+        }
+    }
+
+    /// 与 shell 参考脚本 fixtures（tests/fixtures/firewall/）逐条比对。
+    fn assert_plan_matches(ctx: &Ctx, probe: &mut dyn Probe, stop: bool, expected: &str) {
+        let host = golden_host(ctx.ipv6_redir());
+        let plan = if stop {
+            plan_stop(ctx, &host, probe)
+        } else {
+            plan_start(ctx, &host, probe)
+        };
+        assert_eq!(
+            plan_lines(&plan),
+            expected,
+            "防火墙命令计划与 shell 版参考不一致"
+        );
+    }
+
+    fn golden_host(with_gateway: bool) -> HostIps {
+        let mut ipv6 = vec!["fe80::/10".to_string(), "fd00::/8".to_string()];
+        if with_gateway {
+            ipv6.push("fe80::1".to_string());
+        }
+        HostIps {
+            ipv4: vec!["192.168.1.0/24".to_string()],
+            ipv6,
+            reserve_ipv4: "0.0.0.0/8 10.0.0.0/8 127.0.0.0/8 100.64.0.0/10 169.254.0.0/16 172.16.0.0/12 192.168.0.0/16 224.0.0.0/4 240.0.0.0/4"
+                .split_whitespace()
+                .map(|s| s.to_string())
+                .collect(),
+            reserve_ipv6: "::/128 ::1/128 ::ffff:0:0/96 64:ff9b::/96 100::/64 2001::/32 2001:20::/28 2001:db8::/32 2002::/16 fe80::/10 ff00::/8"
+                .split_whitespace()
+                .map(|s| s.to_string())
+                .collect(),
+        }
+    }
+
+    #[test]
+    fn p1_plan_matches_shell_reference() {
+        let ctx = golden_ctx(
+            "p1",
+            "ipv6_redir=OFF\nipv6_support=OFF\nmacfilter_type=黑名单\ncommon_ports=ON\n",
+        );
+        let mut probe = FakeProbe::all_ok();
+        probe.uci = true;
+        assert_plan_matches(
+            &ctx,
+            &mut probe,
+            false,
+            include_str!("../tests/fixtures/firewall/p1-start.txt"),
+        );
+        assert_plan_matches(
+            &ctx,
+            &mut probe,
+            true,
+            include_str!("../tests/fixtures/firewall/p1-stop.txt"),
+        );
+        let _ = std::fs::remove_dir_all(&ctx.crashdir);
+    }
+
+    #[test]
+    fn p2_plan_matches_shell_reference() {
+        let ctx = golden_ctx(
+            "p2",
+            "ipv6_redir=ON\nipv6_support=ON\nipv6_dns=ON\nmacfilter_type=白名单\ncommon_ports=OFF\n",
+        );
+        let mut probe = FakeProbe::all_ok();
+        probe.uci = true;
+        assert_plan_matches(
+            &ctx,
+            &mut probe,
+            false,
+            include_str!("../tests/fixtures/firewall/p2-start.txt"),
+        );
+        assert_plan_matches(
+            &ctx,
+            &mut probe,
+            true,
+            include_str!("../tests/fixtures/firewall/p2-stop.txt"),
+        );
+        let _ = std::fs::remove_dir_all(&ctx.crashdir);
+    }
+
+    #[test]
+    fn p3_plan_without_ipv6_tproxy_matches_shell_reference() {
+        let ctx = golden_ctx(
+            "p3",
+            "ipv6_redir=ON\nipv6_support=ON\nipv6_dns=ON\nmacfilter_type=白名单\ncommon_ports=OFF\n",
+        );
+        let mut probe = FakeProbe::all_ok();
+        probe.uci = true;
+        probe.tproxy6 = false;
+        probe.redirect6 = false;
+        assert_plan_matches(
+            &ctx,
+            &mut probe,
+            false,
+            include_str!("../tests/fixtures/firewall/p3-start.txt"),
+        );
+        let _ = std::fs::remove_dir_all(&ctx.crashdir);
     }
 
     #[test]

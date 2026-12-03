@@ -100,12 +100,12 @@ pub fn webget(ctx: &Ctx, dest: &Path, url: &str, opts: &FetchOpts) -> bool {
     if util::has_cmd("wget") {
         // 老版本 wget：没有进度条选项
         let mut args: Vec<String> = Vec::new();
-        if opts.echo_on {
-        } else {
+        if !opts.echo_on {
             args.push("-q".to_string());
         }
         args.push("-Y".to_string());
         args.push("on".to_string());
+        let proxy_flag = args.len() - 1;
         if let Some(ua) = &opts.user_agent {
             args.push(format!("--user-agent={ua}"));
         }
@@ -115,7 +115,7 @@ pub fn webget(ctx: &Ctx, dest: &Path, url: &str, opts: &FetchOpts) -> bool {
         if util::status_env(&Cmd::from_parts("wget", args.clone()), &proxy_envs(ctx)) {
             return true;
         }
-        args[1] = "off".to_string();
+        args[proxy_flag] = "off".to_string();
         return util::status_env(&Cmd::from_parts("wget", args), &no_proxy_envs());
     }
 

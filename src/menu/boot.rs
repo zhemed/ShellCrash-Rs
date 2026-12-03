@@ -113,7 +113,7 @@ pub fn setboot(ctx: &mut Ctx) {
 fn allow_autostart(ctx: &mut Ctx) -> bool {
     let ok = platform::boot_hook_detected(ctx) || platform::boot_hook_add(ctx);
     if ok {
-        util::remove_dir_all(&ctx.dis_startup_file());
+        util::remove_file(&ctx.dis_startup_file());
     }
     ok
 }

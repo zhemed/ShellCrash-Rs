@@ -32,6 +32,9 @@ tools/pack.sh [commit]         # 打包 dist/crash + shim + 列表 -> ShellCrash
   （golden 由 shell 版 + 官方 sing-box 生成，见下）
 - `tests/init.rs`：隔离目录里跑 `crash -i`，验证配置、运行参数、profile、软链等
 - `tests/service.rs`：mock 内核 + 跳过防火墙，验证 `start`/`stop` 编排
+- `src/firewall.rs` 内的 golden 测试：`tests/fixtures/firewall/p{1,2,3}-*.txt` 是用 **shell 版脚本 +
+  fake iptables/ip/ip6tables/uci** 录制的命令序列，逐条校验 Rust 生成的防火墙计划（含 IPv4/IPv6、
+  黑白名单、常用端口过滤、TPROXY/REDIRECT 能力差异）
 
 ### 重新生成 golden
 
@@ -49,6 +52,12 @@ qemu-aarch64-static /tmp/refgen/sing-box-*/sing-box format -c tests/fixtures/con
 # 3. 用 shell 版 modify_json 跑 fixtures 场景，产出 tests/fixtures/golden/<场景>/
 #    （具体脚本见项目历史或按 docs/architecture.md 的启动流程模拟）
 ```
+
+### 防火墙计划对齐（可选）
+
+防火墙计划不依赖真实 iptables 就能校验：golden 文件来自 shell 版录制的命令序列，测试在
+`cargo test firewall` 里逐条比对。若修改了 `src/firewall.rs`，应同步更新 golden（用 shell 版脚本
+在 fake 命令环境下重新录制，参考上面的"重新生成 golden"）。
 
 ### 本地端到端验证（真实 sing-box）
 

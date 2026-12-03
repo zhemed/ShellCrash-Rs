@@ -80,6 +80,24 @@ pub fn main_entry() -> i32 {
             let ctx = Ctx::bootstrap();
             service::notify_started(&ctx)
         }
+        // 调试用：只打印防火墙命令计划，不执行
+        Some("__fw-plan") => {
+            let ctx = Ctx::bootstrap();
+            let host = firewall::getlanip(&ctx);
+            let mut probe = firewall::RealProbe;
+            let plan = if rest.get(1).map(String::as_str) == Some("stop") {
+                firewall::plan_stop(&ctx, &host, &mut probe)
+            } else {
+                firewall::plan_start(&ctx, &host, &mut probe)
+            };
+            for cmd in &plan.commands {
+                println!("{cmd}");
+            }
+            for (msg, _) in &plan.warnings {
+                eprintln!("WARN: {msg}");
+            }
+            0
+        }
         // 调试/测试用：只重新生成启动配置片段，不检查内核、不联网
         Some("__modify") => {
             let mut ctx = init_ctx();

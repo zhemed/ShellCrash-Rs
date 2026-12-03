@@ -58,7 +58,8 @@ crash -s start
 5. 清理临时文件
 
 生成顺序与内容与 shell 版逐字段对齐，仓库内的 `tests/fixtures/golden/{A,B,C}` 就是用 shell 版
-+ 官方 sing-box 1.13.18 生成的参考结果，集成测试会做语义对比。
++ 官方 sing-box 1.13.18 生成的参考结果，集成测试会做语义对比；防火墙命令序列同样用 shell 版
++ fake 命令录制为 `tests/fixtures/firewall/p{1,2,3}-*.txt` 并逐条比对。
 
 ## 兼容性约定
 

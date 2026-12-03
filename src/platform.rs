@@ -199,7 +199,7 @@ pub fn boot_hook_add(ctx: &mut Ctx) -> bool {
     let Some(file) = boot_hook_get(ctx) else {
         return false;
     };
-    ctx.set("boot_hook", &file.display().to_string());
+    // 注意：与原脚本一致，这里只写受管块，不把探测到的路径持久化到配置项 boot_hook
     if file.exists() {
         if !is_writable(&file) {
             return false;

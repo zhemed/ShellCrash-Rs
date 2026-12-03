@@ -193,7 +193,11 @@ pub fn core_check(ctx: &mut Ctx, src: &Path, zip_type: Option<&str>) -> CoreChec
             );
         }
         Some(ext) => {
-            let _ = util::copy_file(src, &ctx.bindir.join(format!("CrashCore.{ext}")));
+            let target = ctx.bindir.join(format!("CrashCore.{ext}"));
+            if util::rename(src, &target).is_err() {
+                let _ = util::copy_file(src, &target);
+                util::remove_file(src);
+            }
         }
     }
     let _ = util::rename(&new_bin, &ctx.core_bin());
