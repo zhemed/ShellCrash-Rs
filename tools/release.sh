@@ -1,5 +1,5 @@
 #!/bin/sh
-# ShellCrash-Rs 本地发布脚本（不走 GitHub Actions 交叉编译）
+# ShellCrash-Rs 本地发布脚本（与 shell 版一致：不配置 CI，本地构建并提交运行包）
 #
 # 用法：
 #   tools/release.sh                 格式化检查 + clippy + 测试 + 交叉编译 + 打包

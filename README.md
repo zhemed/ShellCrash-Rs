@@ -130,7 +130,7 @@ crash -u     # 卸载
 
 ## 开发与构建
 
-本项目**不使用 GitHub Actions 交叉编译**（太慢），所有构建、测试、打包都在本机完成：
+与 shell 版一致，本项目**不配置 CI**（不跑 GitHub Actions），所有构建、测试、打包都在本机完成，产物直接提交进仓库：
 
 ```sh
 tools/release.sh               # 一键：fmt + clippy + 测试 + 交叉编译 + 打包

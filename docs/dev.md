@@ -13,7 +13,7 @@ sudo apt-get install -y gcc-aarch64-linux-gnu
 
 ## 构建与测试
 
-本项目**不使用 GitHub Actions 交叉编译**，全部在本机完成：
+与 shell 版一致，本项目**不配置 CI**，全部在本机完成：
 
 ```sh
 tools/release.sh               # 一键：fmt + clippy + test + 交叉编译 + 打包
@@ -103,14 +103,14 @@ CRASHDIR=/usr/share/ShellCrash crash __fw-plan stop   # 停止计划
 | `CRASHDIR` | 覆盖安装目录 |
 | `url` / `my_alias` | 安装源与快捷命令名（传给 `crash -i`） |
 
-## 发布流程（纯本地，不走 GitHub Actions）
+## 发布流程（纯本地，与 shell 版一致）
 
 1. 更新 `version`、`bin/version`（内核/数据库版本）并提交资产
 2. `tools/release.sh`：fmt + clippy + 测试 + 交叉编译 + 打包一次完成
 3. `tools/release.sh --commit` 提交运行包（`ShellCrash-Rs.tar.gz`），再手动 `git push`
-4. 不要用 GitHub Actions 交叉编译：本机构建更快，且资产固定提交号与本地提交严格对应
 
-> CI 只用于可选的 PR 检查；构建产物以本地 `tools/release.sh` 为准。
+> 不配置 GitHub Actions：本机构建更快，且资产固定提交号与本地提交严格对应；
+> 发布产物就是仓库根目录的 `ShellCrash-Rs.tar.gz`，由设备直接下载。
 >
 > 发布后可顺手验证 zrco 镜像（`https://zrco.cc/gh/zhemed/ShellCrash-Rs/main/ShellCrash-Rs.tar.gz`
 > 的 sha256 应与本地一致），镜像配置见 [mirror.md](mirror.md)。
