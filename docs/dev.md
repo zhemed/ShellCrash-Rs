@@ -74,6 +74,18 @@ CRASHDIR=/usr/share/ShellCrash crash __modify && \
   /tmp/ShellCrash/CrashCore check -D /usr/share/ShellCrash -C /tmp/ShellCrash/jsons
 ```
 
+还可以只打印防火墙命令计划、不执行：
+
+```sh
+CRASHDIR=/usr/share/ShellCrash crash __fw-plan        # 启动计划
+CRASHDIR=/usr/share/ShellCrash crash __fw-plan stop   # 停止计划
+```
+
+> **qemu-user 限制**：qemu 用户态没有实现 `SO_MARK` 与 `IP_TRANSPARENT`，所以真实 sing-box
+> 在 qemu 下会在 DNS（routing_mark）或 tproxy inbound 处报 `protocol not available`。
+> 因此端到端验证分两部分：配置正确性用 `sing-box check` 验证，服务编排用 mock 内核
+> （`tests/service.rs`）验证；真实运行需要在 arm64 设备上验证。
+
 ## 调试开关
 
 | 环境变量 | 作用 |
