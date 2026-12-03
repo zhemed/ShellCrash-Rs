@@ -129,10 +129,13 @@ crash -u     # 卸载
 
 ## 开发与构建
 
+本项目**不使用 GitHub Actions 交叉编译**（太慢），所有构建、测试、打包都在本机完成：
+
 ```sh
-cargo test                     # 单元 + 集成测试
-tools/build.sh                 # 交叉编译 aarch64-unknown-linux-musl → dist/crash
-tools/pack.sh                  # 生成运行包 ShellCrash-Rs.tar.gz
+tools/release.sh               # 一键：fmt + clippy + 测试 + 交叉编译 + 打包
+tools/release.sh --commit      # 打包后顺便提交运行包（不 push）
+tools/build.sh                 # 只交叉编译 → dist/crash
+tools/pack.sh                  # 只生成运行包 ShellCrash-Rs.tar.gz
 ```
 
 交叉编译需要 `rustup target add aarch64-unknown-linux-musl` 与 `gcc-aarch64-linux-gnu`；

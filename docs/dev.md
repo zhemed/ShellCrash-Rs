@@ -13,7 +13,13 @@ sudo apt-get install -y gcc-aarch64-linux-gnu
 
 ## 构建与测试
 
+本项目**不使用 GitHub Actions 交叉编译**，全部在本机完成：
+
 ```sh
+tools/release.sh               # 一键：fmt + clippy + test + 交叉编译 + 打包
+tools/release.sh --skip-tests  # 跳过测试快速出包
+tools/release.sh --commit      # 打包后自动提交运行包（不 push）
+
 cargo test                     # 全部单元测试 + 集成测试
 cargo build                    # 本机调试构建（target/debug/crash）
 tools/build.sh                 # 交叉编译 aarch64-musl -> dist/crash
@@ -97,9 +103,11 @@ CRASHDIR=/usr/share/ShellCrash crash __fw-plan stop   # 停止计划
 | `CRASHDIR` | 覆盖安装目录 |
 | `url` / `my_alias` | 安装源与快捷命令名（传给 `crash -i`） |
 
-## 发布流程
+## 发布流程（纯本地，不走 GitHub Actions）
 
-1. 更新 `version`、`bin/version`（内核/数据库版本）
-2. `cargo test` 全绿
-3. `tools/build.sh && tools/pack.sh <assets-commit>`，提交运行包与代码
-4. GitHub Actions（`.github/workflows/build.yml`）会再次交叉编译、跑测试、在打 tag 时创建 Release
+1. 更新 `version`、`bin/version`（内核/数据库版本）并提交资产
+2. `tools/release.sh`：fmt + clippy + 测试 + 交叉编译 + 打包一次完成
+3. `tools/release.sh --commit` 提交运行包（`ShellCrash-Rs.tar.gz`），再手动 `git push`
+4. 不要用 GitHub Actions 交叉编译：本机构建更快，且资产固定提交号与本地提交严格对应
+
+> CI 只用于可选的 PR 检查；构建产物以本地 `tools/release.sh` 为准。
