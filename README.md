@@ -13,7 +13,7 @@ Tproxy + iptables + 仅劫持局域网 + CrashCore-Rs（Rust 重写）内核方�
 ## 特性
 
 - 仅服务本机 iKuai（arm64，musl 用户态）
-- 默认搭载 **CrashCore-Rs 0.9.0**（Rust 重写、IPv4-only 子集内核，mixed 入站支持 HTTP 代理 + SOCKS5；配置格式沿用 sing-box 子集，
+- 默认搭载 **CrashCore-Rs 0.10.0**（Rust 重写、IPv4-only 子集内核，mixed 入站支持 HTTP 代理 + SOCKS5，嗅探支持 TLS SNI / HTTP Host / QUIC Initial SNI；配置格式沿用 sing-box 子集，
   但版本号只报告内核自身版本，不再暴露 sing-box 兼容版本号）；
   启动时按内核二进制自动识别类型——检测到官方 Go 内核（如回滚场景）会自动退回 "::" 监听、
   remote 规则集等官方配置写法，两种内核共用同一份管理器与用户配置
@@ -30,7 +30,7 @@ Tproxy + iptables + 仅劫持局域网 + CrashCore-Rs（Rust 重写）内核方�
 
 | 版本 | 含义 | 位置 |
 |---|---|---|
-| `0.9.0` | CrashCore-Rs 内核版本（唯一内核版本号） | 内核 `CrashCore version` 首行/第二行；管理器 `core_v`、内核更新菜单 |
+| `0.10.0` | CrashCore-Rs 内核版本（唯一内核版本号） | 内核 `CrashCore version` 首行/第二行；管理器 `core_v`、内核更新菜单 |
 | `2.2.0` | ShellCrash-Rs 管理器版本 | `crash -v`、`$CRASHDIR/version` |
 
 > `1.13.18` 只作为“配置格式参考”保留在文档/测试中，不再出现在任何版本输出或更新比较里。
@@ -185,6 +185,14 @@ tools/pack.sh                  # 只生成运行包 ShellCrash-Rs.tar.gz
 > 内核版本从 0.8.0 起不再输出 sing-box 兼容版本号，因此：
 > **升级顺序必须是先管理器 2.2.0、再内核 0.8.0**。旧管理器（≤2.1.2）读不到新内核版本，
 > 且其 `-h` 校验不认新内核；管理器 2.2.0 同时兼容新旧内核，可用于过渡/回滚。
+
+## 嗅探能力边界（内核 0.10.0）
+
+- TCP 嗅探：TLS ClientHello SNI、HTTP Host（含分片 ClientHello 重组）
+- UDP 嗅探：QUIC Initial 的 SNI（含跨包 ClientHello 重组、陈旧 fake-ip 用 SNI 覆盖成域名）
+- 其它 UDP 协议（STUN / DTLS / BitTorrent 等）不做嗅探，按原始目标处理
+- ECH（Encrypted ClientHello）场景看不到 SNI，只能按 IP 处理；如遇 fake-ip + ECH 的连接异常，
+  可开启「过滤 QUIC 协议」让客户端回落 TCP
 
 ## 从 shell 版升级
 
