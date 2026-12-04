@@ -14,13 +14,13 @@ pub fn upgrade_menu(ctx: &mut Ctx) {
             remote = update::checkupdate(ctx);
         }
         let core_v = if ctx.core_v().is_empty() {
-            ctx.crashcore()
+            "未知".to_string()
         } else {
             ctx.core_v()
         };
         let core_v_new = remote
             .as_ref()
-            .map(|r| r.singbox_v.clone())
+            .map(|r| r.kernel_v.clone())
             .unwrap_or_default();
         let versionsh_l = ctx.version_sh();
         let version_new = remote
@@ -106,7 +106,7 @@ fn setscripts(ctx: &mut Ctx, current: &str, new: &str) {
 
 /// 内核选择/更新（setcore）。
 fn setcore(ctx: &mut Ctx, target_version: &str) {
-    ctx.set("crashcore", "singbox");
+    ctx.set("crashcore", "crashcore");
     if ctx.get_str("cpucore").is_empty() {
         crate::core::check_cpucore(ctx);
     }
@@ -118,7 +118,7 @@ fn setcore(ctx: &mut Ctx, target_version: &str) {
     line();
     println!(
         "当前内核：\u{1b}[42;30m {} \u{1b}[47;30m{}\u{1b}[0m",
-        ctx.crashcore(),
+        ctx.core_name(),
         current
     );
     println!(
@@ -126,7 +126,7 @@ fn setcore(ctx: &mut Ctx, target_version: &str) {
         ctx.get_or("cpucore", "arm64")
     );
     line();
-    println!(" 1 \u{1b}[32m更新官方内核\u{1b}[0m\t> \u{1b}[32m{target_version}\u{1b}[0m");
+    println!(" 1 \u{1b}[32m更新内核\u{1b}[0m\t> \u{1b}[32m{target_version}\u{1b}[0m");
     line();
     println!(" 0 返回上级菜单");
     let num = util::input("请输入对应数字 > ");

@@ -133,18 +133,36 @@ pub fn detect_kernel_flavor(bin: &Path) -> &'static str {
     }
 }
 
-/// 内核版本（`sing-box version` 输出里含 version 行的第三个字段）。
-pub fn probe_version(bin: &Path) -> Option<String> {
-    let text = util::stdout(&Cmd::new(bin.display().to_string(), &["version"]))?;
+/// 解析 `CrashCore version` 输出中的内核版本。
+///
+/// CrashCore-Rs 0.8.0+：`Environment: rust kernel <ver> <target>`；
+/// 旧版 Rust 内核 / 官方 sing-box：`sing-box version <ver>`（取第三个字段，用于过渡/回滚）。
+pub fn parse_version_output(text: &str) -> Option<String> {
+    let mut legacy: Option<String> = None;
     for line in text.lines() {
-        if line.to_ascii_lowercase().contains("version") {
+        let lower = line.to_ascii_lowercase();
+        if lower.contains("rust kernel") {
+            let fields: Vec<&str> = line.split_whitespace().collect();
+            if let Some(pos) = fields.iter().position(|f| f.eq_ignore_ascii_case("kernel")) {
+                if let Some(version) = fields.get(pos + 1) {
+                    return Some((*version).to_string());
+                }
+            }
+        }
+        if legacy.is_none() && lower.starts_with("sing-box version") {
             let fields: Vec<&str> = line.split_whitespace().collect();
             if fields.len() >= 3 {
-                return Some(fields[2].to_string());
+                legacy = Some(fields[2].to_string());
             }
         }
     }
-    None
+    legacy
+}
+
+/// 内核版本（优先读 `rust kernel <ver>` 行，兼容旧版 `sing-box version <ver>`）。
+pub fn probe_version(bin: &Path) -> Option<String> {
+    let text = util::stdout(&Cmd::new(bin.display().to_string(), &["version"]))?;
+    parse_version_output(&text)
 }
 
 fn core_command_template(ctx: &Ctx) -> String {
@@ -173,7 +191,7 @@ pub fn core_check(ctx: &mut Ctx, src: &Path, zip_type: Option<&str>) -> CoreChec
     }
     let new_bin = ctx.tmpdir.join("core_new");
     let probe = util::combined(&Cmd::new(new_bin.display().to_string(), &["-h"]));
-    if !probe.contains("sing-box") {
+    if !probe.contains("sing-box") && !probe.to_ascii_lowercase().contains("rust kernel") {
         logx::log(
             ctx,
             "内核无法在当前系统执行（可能为架构或 glibc/musl 运行库不匹配）！",
@@ -217,7 +235,8 @@ pub fn core_check(ctx: &mut Ctx, src: &Path, zip_type: Option<&str>) -> CoreChec
 
     let command = core_command_template(ctx);
     ctx.set_env("COMMAND", &command);
-    ctx.set("crashcore", "singbox");
+    // 按内核二进制自动记录类型（crashcore / singbox），供配置装配分支使用
+    ctx.set("crashcore", detect_kernel_flavor(&ctx.core_bin()));
     ctx.set("core_v", &version);
     CoreCheck::Ok
 }
@@ -229,7 +248,7 @@ pub fn core_webget(ctx: &mut Ctx) -> CoreCheck {
     }
     let cpucore = ctx.get_or("cpucore", "arm64").to_string();
     let dest = ctx.tmpdir.join("Coretmp.tar.gz");
-    let remote = format!("bin/singbox/singbox-linux-{cpucore}.tar.gz");
+    let remote = format!("bin/kernel/CrashCore-linux-{cpucore}-musl.tar.gz");
     if !net::get_bin(ctx, &dest, &remote, &FetchOpts::quiet()) {
         util::remove_file(&dest);
         return CoreCheck::Download;
@@ -242,7 +261,7 @@ pub fn check_core(ctx: &mut Ctx) -> bool {
     if util::file_size(&ctx.core_bin()) <= 2000 && !core_find(ctx) {
         logx::log(
             ctx,
-            &format!("未找到【{}】核心，正在下载！", ctx.crashcore()),
+            &format!("未找到【{}】核心，正在下载！", ctx.core_name()),
             Some(33),
         );
         if ctx.get_str("cpucore").is_empty() {
@@ -303,11 +322,21 @@ pub fn core_path(ctx: &Ctx) -> PathBuf {
 
 #[cfg(test)]
 mod tests {
+    use super::parse_version_output;
+
     #[test]
-    fn version_parsing() {
-        // 通过构造输出验证解析逻辑
-        let line = "sing-box version 1.13.18";
-        let fields: Vec<&str> = line.split_whitespace().collect();
-        assert_eq!(fields[2], "1.13.18");
+    fn parses_rust_kernel_version() {
+        let text = "CrashCore-Rs version 0.8.0\n\nEnvironment: rust kernel 0.8.0 aarch64-linux\nTags: x\nCGO: disabled\n";
+        assert_eq!(parse_version_output(text).as_deref(), Some("0.8.0"));
+    }
+
+    #[test]
+    fn parses_legacy_formats() {
+        let legacy_rust =
+            "sing-box version 1.13.18\n\nEnvironment: rust kernel 0.7.2 aarch64-linux\n";
+        assert_eq!(parse_version_output(legacy_rust).as_deref(), Some("0.7.2"));
+        let official = "sing-box version 1.13.18\n\nEnvironment: go1.25 linux/arm64\n";
+        assert_eq!(parse_version_output(official).as_deref(), Some("1.13.18"));
+        assert_eq!(parse_version_output("garbage"), None);
     }
 }

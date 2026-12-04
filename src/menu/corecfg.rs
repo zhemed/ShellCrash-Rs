@@ -238,7 +238,7 @@ fn override_menu(ctx: &mut Ctx) {
                 );
                 println!(
                     "如果你不是非常了解{}的运行机制，切勿开启！\u{1b}[0m",
-                    ctx.crashcore()
+                    ctx.core_name()
                 );
                 println!(
                     "\u{1b}[33m继续后如出现任何问题，请务必自行解决，一切提问恕不受理！\u{1b}[0m"

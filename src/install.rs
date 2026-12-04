@@ -60,11 +60,11 @@ pub fn init(ctx: &mut Ctx) {
     ctx.set_env("COMMAND", &command);
     ctx.reload();
 
-    // 本项目固定配置：iptables + Tproxy + 仅劫持局域网 + 官方 sing-box
+    // 本项目固定配置：iptables + Tproxy + 仅劫持局域网 + CrashCore-Rs（Rust 内核）
     ctx.set("firewall_mod", "iptables");
     ctx.set("redir_mod", "Tproxy模式");
     ctx.set("firewall_area", "1");
-    ctx.set("crashcore", "singbox");
+    ctx.set("crashcore", "crashcore");
     ctx.set("dns_mod", "mix");
     // 默认启用 CN-IP 直连
     ctx.set("cn_ip_route", "ON");

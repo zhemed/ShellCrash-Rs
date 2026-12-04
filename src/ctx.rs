@@ -243,14 +243,14 @@ impl Ctx {
         if let Some(v) = self.cfg.get("sniffer") {
             !v.is_empty() && v != "OFF"
         } else {
-            // 默认：sing-box 内核开启，其它内核关闭
-            self.crashcore().contains("singbox")
+            // 默认开启：CrashCore-Rs 与官方 sing-box 均支持 sniff
+            true
         }
     }
 
     /// 内核类型：`crashcore`（CrashCore-Rs）或 `singbox`（官方 Go 内核）。
     pub fn core_flavor(&self) -> String {
-        self.get_or("core_flavor", "singbox").to_string()
+        self.get_or("core_flavor", "crashcore").to_string()
     }
 
     /// 当前是否为 CrashCore-Rs（IPv4-only 的 Rust 内核）。
@@ -261,9 +261,18 @@ impl Ctx {
     pub fn crashcore(&self) -> String {
         let v = self.get_str("crashcore").trim().to_string();
         if v.is_empty() {
-            "singbox".to_string()
+            "crashcore".to_string()
         } else {
             v
+        }
+    }
+
+    /// 内核展示名（菜单/日志用）。
+    pub fn core_name(&self) -> String {
+        if self.rust_kernel() {
+            "CrashCore-Rs".to_string()
+        } else {
+            "sing-box".to_string()
         }
     }
 
@@ -493,7 +502,8 @@ mod tests {
         assert_eq!(ctx.table(), 100);
         assert_eq!(ctx.dns_redir_port(), 1053);
         assert_eq!(ctx.core_assets_commit(), "abc123");
-        assert_eq!(ctx.crashcore(), "singbox");
+        assert_eq!(ctx.crashcore(), "crashcore");
+        assert_eq!(ctx.core_name(), "CrashCore-Rs");
         assert_eq!(ctx.dns_mod(), "mix");
         assert_eq!(ctx.redir_mod(), "Tproxy模式");
         assert!(ctx.common_ports_on());

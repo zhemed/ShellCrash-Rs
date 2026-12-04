@@ -51,7 +51,8 @@ versionsh_l=2.0.0
 firewall_mod=iptables
 redir_mod=Tproxy模式
 firewall_area=1
-crashcore=singbox
+crashcore=crashcore
+core_flavor=singbox
 dns_mod=mix
 update_url=https://raw.githubusercontent.com/zhemed/ShellCrash-Rs/main
 my_alias=sc
@@ -69,7 +70,7 @@ multiport='22,80,443,8080,8443'
 macfilter_type=黑名单
 hosts_opt=ON
 dns_protect=ON
-core_v=1.13.18
+core_v=0.8.0
 ";
         std::fs::write(
             self.crashdir().join("configs/ShellCrash.cfg"),
@@ -104,7 +105,7 @@ core_v=1.13.18
     /// 安装 mock 内核：format 输出指定 JSON，其它子命令按需返回。
     fn install_mock_core(&self, formatted: &Path) {
         let mut script = format!(
-            "#!/bin/sh\ncase \"$1\" in\n  format) cat '{}' ;;\n  check) exit 0 ;;\n  version) echo 'sing-box version 1.13.18' ;;\n  *) exit 0 ;;\nesac\n",
+            "#!/bin/sh\ncase \"$1\" in\n  format) cat '{}' ;;\n  check) exit 0 ;;\n  version) printf 'CrashCore-Rs version 0.8.0\n\nEnvironment: rust kernel 0.8.0 aarch64-linux\n' ;;\n  *) exit 0 ;;\nesac\n",
             formatted.display()
         );
         // 内核检测要求文件大于 2000 字节

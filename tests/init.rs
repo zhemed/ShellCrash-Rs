@@ -68,7 +68,7 @@ fn init_creates_runtime_layout_and_config() {
         ("firewall_mod", "iptables"),
         ("redir_mod", "Tproxy模式"),
         ("firewall_area", "1"),
-        ("crashcore", "singbox"),
+        ("crashcore", "crashcore"),
         ("dns_mod", "mix"),
         ("cn_ip_route", "ON"),
         ("versionsh_l", "2.0.0"),

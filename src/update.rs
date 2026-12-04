@@ -19,7 +19,7 @@ pub fn checkupdate(ctx: &Ctx) -> Option<RemoteVersion> {
     if net::get_bin(ctx, &path, "bin/version", &FetchOpts::quiet()) {
         let version = RemoteVersion::from_file(&path);
         util::remove_file(&path);
-        if version.versionsh.is_empty() && version.singbox_v.is_empty() {
+        if version.versionsh.is_empty() && version.kernel_v.is_empty() {
             println!("\u{1b}[31m检查更新失败！请检查网络或安装源后重试！\u{1b}[0m");
             util::sleep_secs(1);
             return None;
@@ -112,11 +112,11 @@ fn print_err_stop(ctx: &Ctx) {
 /// 更新内核。
 pub fn getcore(ctx: &mut Ctx) -> bool {
     println!("-----------------------------------------------");
-    println!("正在在线获取{}核心文件……", ctx.crashcore());
+    println!("正在在线获取{}核心文件……", ctx.core_name());
     let result = core::core_webget(ctx);
     match result {
         core::CoreCheck::Ok => {
-            println!("\u{1b}[32m{}核心下载成功！\u{1b}[0m", ctx.crashcore());
+            println!("\u{1b}[32m{}核心下载成功！\u{1b}[0m", ctx.core_name());
             util::sleep_secs(1);
             true
         }

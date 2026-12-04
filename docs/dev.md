@@ -47,8 +47,8 @@ tools/pack.sh [commit]         # 打包 dist/crash + shim + 列表 -> ShellCrash
 需要一台能跑 arm64 的环境（或本机 qemu）：
 
 ```sh
-# 1. 解压官方 sing-box 内核
-mkdir -p /tmp/refgen && tar -xzf bin/singbox/singbox-linux-arm64.tar.gz -C /tmp/refgen
+# 1. 解压当前内核资产（bin/kernel/，CrashCore-Rs）或自备官方 sing-box（仅生成 golden 时需要）
+mkdir -p /tmp/refgen && tar -xzf bin/kernel/CrashCore-linux-arm64-musl.tar.gz -C /tmp/refgen
 
 # 2. 准备 shell 版参考目录（把 shell 版 scripts/ 与 public/ 放进去），
 #    并把 $TMPDIR/CrashCore 指向 qemu-<arch> sing-box
@@ -69,7 +69,7 @@ qemu-aarch64-static /tmp/refgen/sing-box-*/sing-box format -c tests/fixtures/con
 
 ```sh
 # 用 qemu 跑 arm64 sing-box，验证生成的片段能被真实内核接受
-SINGBOX=/tmp/refgen/sing-box-1.13.18-linux-arm64-musl/sing-box
+SINGBOX=/tmp/refgen/sing-box-1.13.18-linux-arm64-musl/sing-box   # 官方 sing-box，仅测试用
 qemu-aarch64-static $SINGBOX check -D <CRASHDIR> -C <TMPDIR>/jsons
 ```
 

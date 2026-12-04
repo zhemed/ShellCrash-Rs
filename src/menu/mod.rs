@@ -255,7 +255,7 @@ fn check_tmp_files(ctx: &mut Ctx) {
         println!("发现内核配置文件： \u{1b}[36m{}\u{1b}[0m ", path.display());
         let res = util::input(&format!(
             "是否加载为{}的配置文件？(1/0) > ",
-            ctx.crashcore()
+            ctx.core_name()
         ));
         if res == "1" {
             let target = ctx.jsons_dir().join("config.json");

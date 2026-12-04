@@ -23,7 +23,7 @@ pub fn modify_json(ctx: &mut Ctx) -> bool {
     let Some(formatted) = core::format_config(ctx) else {
         logx::log(
             ctx,
-            "配置文件无法被当前内核解析（可能为旧版格式），请重新导入 sing-box 1.13 配置文件！",
+            "配置文件无法被当前内核解析（可能为旧版格式），请重新导入合法的 sing-box 配置文件！",
             Some(31),
         );
         return false;
@@ -867,7 +867,7 @@ pub fn get_core_config(ctx: &mut Ctx) -> bool {
 fn generate_user_agent(ctx: &Ctx) -> Option<String> {
     let ua = ctx.get_str("user_agent").trim().to_string();
     if ua.is_empty() || ua == "auto" {
-        return Some(format!("sing-box/singbox/{}", ctx.core_v()));
+        return Some(format!("CrashCore-Rs/{}", ctx.core_v()));
     }
     if ua == "none" {
         return None;

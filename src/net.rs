@@ -212,7 +212,7 @@ fn curl_attempt(
 /// 下载项目内部文件（bin/ 资产固定到提交号）。
 pub fn get_bin(ctx: &Ctx, dest: &Path, remote_path: &str, opts: &FetchOpts) -> bool {
     let remote = remote_path.trim_start_matches('/');
-    if remote.starts_with("bin/singbox/")
+    if remote.starts_with("bin/kernel/")
         || remote.starts_with("bin/geodata/")
         || remote == "bin/version"
     {

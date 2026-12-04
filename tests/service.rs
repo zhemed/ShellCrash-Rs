@@ -44,7 +44,7 @@ impl Sandbox {
         std::fs::write(
             crashdir.join("configs/ShellCrash.cfg"),
             "versionsh_l=2.0.0\n\
-             crashcore=singbox\n\
+             crashcore=crashcore\n\
              dns_mod=mix\n\
              cn_ip_route=OFF\n\
              ipv6_redir=OFF\n\
@@ -96,7 +96,7 @@ impl Sandbox {
              case \"$1\" in\n\
                format) cat '{}/jsons/config.json'; exit 0 ;;\n\
                check) exit 0 ;;\n\
-               version) echo 'sing-box version 9.9.9'; exit 0 ;;\n\
+               version) printf 'CrashCore-Rs version 9.9.9\n\nEnvironment: rust kernel 9.9.9 aarch64-linux\n'; exit 0 ;;\n\
                -h) echo 'sing-box usage'; exit 0 ;;\n\
              esac\n\
              while :; do sleep 1; done\n",

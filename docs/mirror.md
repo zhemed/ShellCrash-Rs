@@ -60,7 +60,7 @@ curl -s https://zrco.cc/gh/zhemed/ShellCrash-Rs/main/ShellCrash-Rs.tar.gz | sha2
 
 # 固定提交号的 22MB 内核（只取前 100KB 测连通与 Range 支持）
 curl -s -r 0-102399 -o /dev/null -w '%{http_code} %{size_download}\n' \
-  https://zrco.cc/gh/zhemed/ShellCrash-Rs/<commit>/bin/singbox/singbox-linux-arm64.tar.gz
+  https://zrco.cc/gh/zhemed/ShellCrash-Rs/<commit>/bin/kernel/CrashCore-linux-arm64-musl.tar.gz
 ```
 
 ## 安装后行为

@@ -35,7 +35,7 @@ pub fn start_core(ctx: &mut Ctx) {
     } else {
         println!(
             "\u{1b}[31m没有找到{}配置文件，请先导入配置文件！\u{1b}[0m",
-            ctx.crashcore()
+            ctx.core_name()
         );
         corecfg::set_core_config(ctx);
     }
