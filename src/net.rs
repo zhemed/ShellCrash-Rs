@@ -1,14 +1,13 @@
-//! 网络下载：封装 curl / wget，保留原脚本的重试、代理、证书校验与 UA 语义。
+//! 网络下载：封装 curl / wget，保留原脚本的重试、证书校验与 UA 语义。
 //!
 //! 语义对应 scripts/libs/web_get.sh 与 web_get_bin.sh：
-//! - 内核运行时自动走本机混合端口代理，失败后自动直连重试；
+//! - **一律直连**：不使用内核/本机代理（下载逻辑完全由管理器负责）；
 //! - 优先使用支持 `--show-progress` 的 wget，其次 curl，最后退化到普通 wget；
 //! - 本项目托管的 bin/ 资产固定到打包提交号，避免分支缓存问题。
 
 use std::path::Path;
 
 use crate::ctx::Ctx;
-use crate::procx;
 use crate::util::{self, Cmd};
 
 /// 下载选项。
@@ -47,59 +46,46 @@ impl FetchOpts {
     }
 }
 
-fn proxy_envs(ctx: &Ctx) -> Vec<(String, String)> {
-    if !procx::core_running() {
-        return Vec::new();
-    }
-    // CrashCore-Rs 的 mixed 入站只支持 SOCKS5 CONNECT，没有 HTTP 代理；
-    // 给 wget/curl 设 http_proxy 会让它们卡在代理握手，这里直接走直连。
-    if ctx.rust_kernel() {
-        return Vec::new();
-    }
-    let auth = ctx.authentication();
-    let auth = if auth.is_empty() {
-        String::new()
-    } else {
-        format!("{auth}@")
-    };
-    let proxy = format!("http://{auth}127.0.0.1:{}", ctx.mix_port());
-    vec![
-        ("https_proxy".to_string(), proxy.clone()),
-        ("http_proxy".to_string(), proxy),
+/// 显式清空代理环境变量，确保 curl 不走任何继承来的代理。
+fn direct_envs() -> Vec<(String, String)> {
+    [
+        "http_proxy",
+        "https_proxy",
+        "all_proxy",
+        "HTTP_PROXY",
+        "HTTPS_PROXY",
+        "ALL_PROXY",
     ]
-}
-
-fn no_proxy_envs() -> Vec<(String, String)> {
-    vec![
-        ("https_proxy".to_string(), String::new()),
-        ("http_proxy".to_string(), String::new()),
-    ]
+    .iter()
+    .map(|name| ((*name).to_string(), String::new()))
+    .collect()
 }
 
 /// 下载文件到指定路径；成功返回 true。
+///
+/// 下载逻辑归管理器所有：一律直连，不再因为内核在运行就把内核 mixed 端口当代理。
 pub fn webget(ctx: &Ctx, dest: &Path, url: &str, opts: &FetchOpts) -> bool {
     if let Some(parent) = dest.parent() {
         let _ = util::mkdir_p(parent);
     }
-    let envs = proxy_envs(ctx);
+    let envs = direct_envs();
+    let cert = !(opts.skip_cert_off || !ctx.skip_cert());
 
     let wget_has_progress = util::has_cmd("wget")
         && util::combined(&Cmd::new("wget", &["--help"])).contains("show-progress");
     if wget_has_progress {
-        let cert = !(opts.skip_cert_off || !ctx.skip_cert());
-        if wget_attempt(dest, url, opts, 3, true, cert, &envs) {
+        if wget_attempt(dest, url, opts, 3, cert) {
             return true;
         }
-        // 失败后关闭代理再试一次
-        return wget_attempt(dest, url, opts, 5, false, cert, &no_proxy_envs());
+        // 失败后用更长的超时再直连重试一次
+        return wget_attempt(dest, url, opts, 5, cert);
     }
 
     if util::has_cmd("curl") {
-        let cert = !(opts.skip_cert_off || !ctx.skip_cert());
-        if curl_attempt(ctx, dest, url, opts, 3, true, cert, &envs) {
+        if curl_attempt(dest, url, opts, 3, cert, &envs) {
             return true;
         }
-        return curl_attempt(ctx, dest, url, opts, 5, false, cert, &no_proxy_envs());
+        return curl_attempt(dest, url, opts, 5, cert, &envs);
     }
 
     if util::has_cmd("wget") {
@@ -109,38 +95,23 @@ pub fn webget(ctx: &Ctx, dest: &Path, url: &str, opts: &FetchOpts) -> bool {
             args.push("-q".to_string());
         }
         args.push("-Y".to_string());
-        args.push("on".to_string());
-        let proxy_flag = args.len() - 1;
+        args.push("off".to_string());
         if let Some(ua) = &opts.user_agent {
             args.push(format!("--user-agent={ua}"));
         }
         args.push("-O".to_string());
         args.push(dest.display().to_string());
         args.push(url.to_string());
-        if util::status_env(&Cmd::from_parts("wget", args.clone()), &proxy_envs(ctx)) {
-            return true;
-        }
-        args[proxy_flag] = "off".to_string();
-        return util::status_env(&Cmd::from_parts("wget", args), &no_proxy_envs());
+        return util::status_env(&Cmd::from_parts("wget", args), &envs);
     }
 
     println!("No Curl or Wget！！！");
     false
 }
 
-fn wget_attempt(
-    dest: &Path,
-    url: &str,
-    opts: &FetchOpts,
-    timeout: u32,
-    use_proxy: bool,
-    cert: bool,
-    envs: &[(String, String)],
-) -> bool {
-    let mut args: Vec<String> = vec![
-        "-Y".to_string(),
-        if use_proxy { "on" } else { "off" }.to_string(),
-    ];
+fn wget_attempt(dest: &Path, url: &str, opts: &FetchOpts, timeout: u32, cert: bool) -> bool {
+    // -Y off：忽略任何继承来的代理环境变量
+    let mut args: Vec<String> = vec!["-Y".to_string(), "off".to_string()];
     if let Some(ua) = &opts.user_agent {
         args.push("--user-agent".to_string());
         args.push(ua.clone());
@@ -164,23 +135,17 @@ fn wget_attempt(
     args.push("-O".to_string());
     args.push(dest.display().to_string());
     args.push(url.to_string());
-    util::status_env(&Cmd::from_parts("wget", args), envs)
+    util::status(&Cmd::from_parts("wget", args))
 }
 
-#[allow(clippy::too_many_arguments)]
 fn curl_attempt(
-    ctx: &Ctx,
     dest: &Path,
     url: &str,
     opts: &FetchOpts,
     timeout: u32,
-    use_proxy: bool,
     cert: bool,
     envs: &[(String, String)],
 ) -> bool {
-    let curl8 = util::stdout(&Cmd::new("curl", &["--version"]))
-        .map(|v| v.starts_with("curl 8."))
-        .unwrap_or(false);
     let mut args: Vec<String> = Vec::new();
     if let Some(ua) = &opts.user_agent {
         args.push("--user-agent".to_string());
@@ -193,12 +158,6 @@ fn curl_attempt(
     // 绝对超时兜底：服务端接受连接但不返回响应时不会永久卡住
     args.push("--max-time".to_string());
     args.push("300".to_string());
-    // curl 8+ 走代理时把混合端口账号密码以 Proxy-Authorization 传给代理
-    if use_proxy && curl8 && !ctx.authentication().is_empty() {
-        let b64 = util::base64_encode(&ctx.authentication());
-        args.push("--proxy-header".to_string());
-        args.push(format!("Proxy-Authorization: Basic {b64}"));
-    }
     if opts.echo_on {
         args.push("-#".to_string());
     } else {
