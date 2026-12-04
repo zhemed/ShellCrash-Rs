@@ -51,6 +51,11 @@ fn proxy_envs(ctx: &Ctx) -> Vec<(String, String)> {
     if !procx::core_running() {
         return Vec::new();
     }
+    // CrashCore-Rs 的 mixed 入站只支持 SOCKS5 CONNECT，没有 HTTP 代理；
+    // 给 wget/curl 设 http_proxy 会让它们卡在代理握手，这里直接走直连。
+    if ctx.rust_kernel() {
+        return Vec::new();
+    }
     let auth = ctx.authentication();
     let auth = if auth.is_empty() {
         String::new()
@@ -149,6 +154,8 @@ fn wget_attempt(
     if opts.redirect_off {
         args.push("--max-redirect=0".to_string());
     }
+    // GNU wget 默认 --tries=20，网络异常时会长时间重试导致菜单看起来卡死
+    args.push("--tries=1".to_string());
     if cert {
         args.push("--no-check-certificate".to_string());
     }
@@ -183,6 +190,9 @@ fn curl_attempt(
     args.push("%{http_code}".to_string());
     args.push("--connect-timeout".to_string());
     args.push(timeout.to_string());
+    // 绝对超时兜底：服务端接受连接但不返回响应时不会永久卡住
+    args.push("--max-time".to_string());
+    args.push("300".to_string());
     // curl 8+ 走代理时把混合端口账号密码以 Proxy-Authorization 传给代理
     if use_proxy && curl8 && !ctx.authentication().is_empty() {
         let b64 = util::base64_encode(&ctx.authentication());

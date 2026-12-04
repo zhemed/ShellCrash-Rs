@@ -14,6 +14,7 @@ use crate::version::RemoteVersion;
 /// 检查更新：拉取远端 `bin/version`。
 pub fn checkupdate(ctx: &Ctx) -> Option<RemoteVersion> {
     print!("\u{1b}[32m正在检查更新！\u{1b}[0m\r");
+    let _ = std::io::Write::flush(&mut std::io::stdout());
     let path = ctx.tmpdir.join("version_new");
     let _ = util::mkdir_p(&ctx.tmpdir);
     if net::get_bin(ctx, &path, "bin/version", &FetchOpts::quiet()) {

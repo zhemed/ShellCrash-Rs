@@ -80,6 +80,20 @@ pub fn main_entry() -> i32 {
             let ctx = Ctx::bootstrap();
             service::notify_started(&ctx)
         }
+        // 调试用：只做一次远端版本检查（验证更新源/网络，不进入菜单）
+        Some("__update-check") => {
+            let ctx = init_ctx();
+            match update::checkupdate(&ctx) {
+                Some(v) => {
+                    println!(
+                        "kernel_v={} versionsh={} geoip_v={}",
+                        v.kernel_v, v.versionsh, v.geoip_v
+                    );
+                    0
+                }
+                None => 1,
+            }
+        }
         // 调试用：只打印防火墙命令计划，不执行
         Some("__fw-plan") => {
             let ctx = Ctx::bootstrap();
