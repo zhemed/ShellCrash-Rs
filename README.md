@@ -145,6 +145,18 @@ tools/pack.sh                  # 只生成运行包 ShellCrash-Rs.tar.gz
 交叉编译需要 `rustup target add aarch64-unknown-linux-musl` 与 `gcc-aarch64-linux-gnu`；
 详见 [docs/dev.md](docs/dev.md)。模块与 shell 脚本的对应关系见 [docs/architecture.md](docs/architecture.md)。
 
+## 内核守护与崩溃诊断
+
+内核由 `$TMPDIR/kernel-supervisor.sh` 守护启动：
+
+- 每次内核退出都会把时间、退出码、信号写入 `$TMPDIR/CrashCore-exit.log`，异常退出会自动重启
+  （前 20 次间隔 3 秒，之后 15 秒），避免崩溃后长时间断网；
+- 内核日志在 `$TMPDIR/CrashCore.log`（追加写，每次启动可用 `sing-box ... starting` 行区分实例）；
+- CrashCore-Rs 0.7.2 起自带崩溃诊断：致命信号写入 `$TMPDIR/CrashCore-crash.log`，
+  同时尽量打开 core dump（`ulimit -c unlimited` + `RLIMIT_CORE`）与内核 `exception-trace`，
+  每 10 分钟记录一次 `health: rss=... threads=... fds=...`；
+- 管理器 `stop` 会写 `$TMPDIR/.kernel-stop` 标记，守护进程随之退出、不再拉起内核。
+
 ## 内核类型与回滚
 
 管理器在每次启动前用 `CrashCore -h` 自动识别内核类型，并写入 `core_flavor`：

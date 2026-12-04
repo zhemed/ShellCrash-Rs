@@ -126,6 +126,38 @@ pub fn spawn_detached_with_log(argv: &[String], log_path: &Path) -> io::Result<u
     Ok(child.id())
 }
 
+/// 等价 `setsid <cmd> >> <log> 2>&1 &`，并注入额外环境变量（守护进程/内核诊断用）。
+pub fn spawn_detached_with_log_env(
+    argv: &[String],
+    log_path: &Path,
+    envs: &[(String, String)],
+) -> io::Result<u32> {
+    if argv.is_empty() {
+        return Err(io::Error::new(io::ErrorKind::InvalidInput, "空命令"));
+    }
+    let log = fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(log_path)?;
+    let log_err = log.try_clone()?;
+    let mut cmd = Command::new(&argv[0]);
+    cmd.args(&argv[1..])
+        .stdin(Stdio::null())
+        .stdout(Stdio::from(log))
+        .stderr(Stdio::from(log_err));
+    for (key, value) in envs {
+        cmd.env(key, value);
+    }
+    unsafe {
+        cmd.pre_exec(|| {
+            setsid();
+            Ok(())
+        });
+    }
+    let child = cmd.spawn()?;
+    Ok(child.id())
+}
+
 /// 当前可执行文件路径。
 pub fn current_exe() -> String {
     std::env::current_exe()
