@@ -6,7 +6,8 @@
 use std::path::Path;
 
 use crate::conf::Conf;
-use crate::ctx::Ctx;
+use crate::ctx::{Ctx, DEFAULT_UPDATE_URL};
+use crate::logx;
 use crate::service;
 use crate::util;
 
@@ -14,6 +15,23 @@ use crate::util;
 pub fn ensure_init(ctx: &mut Ctx) {
     if !ctx.cfg_path().exists() {
         init(ctx);
+    }
+    migrate_update_url(ctx);
+}
+
+/// 旧配置兼容：更新源仍指向 GitHub 直连时自动切换为 zrco 镜像。
+///
+/// 约定：脚本/内核/数据库/版本清单的下载全部走 `update_url`，
+/// 默认（安装时）写入 zrco 镜像；直连 GitHub raw 在部分网络不可用。
+pub fn migrate_update_url(ctx: &mut Ctx) {
+    let url = ctx.get_str("update_url").trim().to_string();
+    if url.contains("raw.githubusercontent.com/zhemed/ShellCrash-Rs") {
+        ctx.set("update_url", DEFAULT_UPDATE_URL);
+        logx::log(
+            ctx,
+            "检测到 GitHub 直连更新源，已自动切换为 zrco 镜像",
+            Some(33),
+        );
     }
 }
 
@@ -317,6 +335,38 @@ pub fn uninstall(ctx: &Ctx) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::conf::Conf;
+    use std::path::PathBuf;
+
+    fn test_ctx(update_url: &str) -> Ctx {
+        let mut cfg = Conf::new();
+        cfg.set("update_url", update_url);
+        Ctx {
+            crashdir: PathBuf::from("/tmp/sc-install-test"),
+            cfg,
+            env: Conf::parse("TMPDIR=/tmp/sc-install-test/tmp\n"),
+            assets: Conf::new(),
+            tmpdir: PathBuf::from("/tmp/sc-install-test/tmp"),
+            bindir: PathBuf::from("/tmp/sc-install-test"),
+        }
+    }
+
+    #[test]
+    fn migrates_github_update_url_to_mirror() {
+        let mut ctx = test_ctx("https://raw.githubusercontent.com/zhemed/ShellCrash-Rs/main");
+        migrate_update_url(&mut ctx);
+        assert_eq!(ctx.update_url(), DEFAULT_UPDATE_URL);
+    }
+
+    #[test]
+    fn keeps_custom_update_url() {
+        let mut ctx = test_ctx("https://zrco.cc/gh/zhemed/ShellCrash-Rs/main");
+        migrate_update_url(&mut ctx);
+        assert_eq!(
+            ctx.update_url(),
+            "https://zrco.cc/gh/zhemed/ShellCrash-Rs/main"
+        );
+    }
 
     #[test]
     fn ipv6_detection_does_not_panic() {

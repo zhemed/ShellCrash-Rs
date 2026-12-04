@@ -7,14 +7,17 @@
 
 | 用途 | 地址 |
 |---|---|
-| 安装（推荐） | `https://zrco.cc/gh/zhemed/ShellCrash-Rs/main` |
-| GitHub 直连（备用） | `https://raw.githubusercontent.com/zhemed/ShellCrash-Rs/main` |
+| ShellCrash-Rs 安装/更新（推荐） | `https://zrco.cc/gh/zhemed/ShellCrash-Rs/main` |
+| CrashCore-Rs 内核仓库文件 | `https://zrco.cc/gh/zhemed/CrashCore-Rs/<ref>/<path>` |
+| GitHub 直连（备用，部分网络不可用） | `https://raw.githubusercontent.com/<owner>/<repo>/<ref>/<path>` |
 
 镜像按 GitHub raw 路径原样映射：
 
 ```
 https://zrco.cc/gh/zhemed/ShellCrash-Rs/<ref>/<path>
   -> https://raw.githubusercontent.com/zhemed/ShellCrash-Rs/<ref>/<path>
+https://zrco.cc/gh/zhemed/CrashCore-Rs/<ref>/<path>
+  -> https://raw.githubusercontent.com/zhemed/CrashCore-Rs/<ref>/<path>
 ```
 
 `<ref>` 可以是分支（`main`）或资产固定提交号（`assets.conf` 里的 40 位 commit）。
@@ -33,6 +36,16 @@ location ^~ /gh/zhemed/ShellCrash-Rs/ {
     proxy_set_header Connection "";
     proxy_ssl_server_name on;
     proxy_set_header User-Agent "ShellCrash-Rs-Mirror";
+}
+
+# CrashCore-Rs（Rust 内核仓库）文件镜像
+location ^~ /gh/zhemed/CrashCore-Rs/ {
+    rewrite ^/gh/zhemed/CrashCore-Rs/(.*)$ /zhemed/CrashCore-Rs/$1?ts=$msec break;
+    proxy_pass https://raw.githubusercontent.com;
+    proxy_set_header Host raw.githubusercontent.com;
+    proxy_set_header Connection "";
+    proxy_ssl_server_name on;
+    proxy_set_header User-Agent "CrashCore-Rs-Mirror";
 }
 ```
 
@@ -58,12 +71,22 @@ curl -s https://zrco.cc/gh/zhemed/ShellCrash-Rs/main/version
 # 安装包（sha256 应与仓库根目录 ShellCrash-Rs.tar.gz 一致）
 curl -s https://zrco.cc/gh/zhemed/ShellCrash-Rs/main/ShellCrash-Rs.tar.gz | sha256sum
 
-# 固定提交号的 22MB 内核（只取前 100KB 测连通与 Range 支持）
+# 固定提交号的内核资产（只取前 100KB 测连通与 Range 支持）
 curl -s -r 0-102399 -o /dev/null -w '%{http_code} %{size_download}\n' \
   https://zrco.cc/gh/zhemed/ShellCrash-Rs/<commit>/bin/kernel/CrashCore-linux-arm64-musl.tar.gz
+
+# 内核仓库文件（维护/排查用）
+curl -s -o /dev/null -w '%{http_code} %{size_download}\n' \
+  https://zrco.cc/gh/zhemed/CrashCore-Rs/main/docs/kernel-interface.md
 ```
 
 ## 安装后行为
 
 `install.sh` 与 `crash -i` 会把安装时使用的 `$url` 写入 `configs/ShellCrash.cfg` 的
 `update_url`；之后菜单里的「更新管理脚本 / 内核 / 数据库」都会走同一镜像，无需再改配置。
+
+- SC 的**所有下载**（脚本包、内核资产、CN-IP/规则集、版本清单）都只通过 `update_url` 拼接，
+  不内置任何 GitHub 地址；
+- 从旧版本升级上来的配置如果 `update_url` 仍是 `raw.githubusercontent.com/zhemed/ShellCrash-Rs`，
+  管理器启动时会**自动迁移**为 zrco 镜像并记录一条日志；
+- 设备侧直连 GitHub raw 不可用的网络环境（实测 iKuai 会超时）不影响安装/更新。

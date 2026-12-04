@@ -64,9 +64,11 @@ Tproxy + iptables + 仅劫持局域网 + CrashCore-Rs（Rust 重写）内核方�
 export url='https://zrco.cc/gh/zhemed/ShellCrash-Rs/main' && bash -c "$(curl -kfsSl $url/install.sh)" && . /etc/profile &> /dev/null
 ```
 
-> 该镜像由本项目自建（nginx 反代 GitHub raw），安装后 `update_url` 会指向镜像，
-> 更新脚本、内核、数据库下载同样走镜像，并在路径上追加时间戳绕过 GitHub raw 的分支缓存；
-> 按资产固定提交号下载内核/规则集同样可用。镜像配置见 [docs/mirror.md](docs/mirror.md)。
+> 该镜像由本项目自建（nginx 反代 GitHub raw，覆盖 ShellCrash-Rs 与 CrashCore-Rs 两个仓库），
+> 安装后 `update_url` 写入镜像地址；**脚本更新、内核更新、数据库更新、版本清单检查全部走
+> `update_url`**，不会直连 GitHub；旧配置里遗留的 GitHub 直连地址会被自动迁移到镜像。
+> 下载路径会追加时间戳绕过 GitHub raw 的分支缓存；按资产固定提交号下载同样可用。
+> 镜像配置见 [docs/mirror.md](docs/mirror.md)。
 
 ### 备用：GitHub 直连
 
