@@ -1,11 +1,14 @@
 //! 服务启停：对应 scripts/start.sh + starts/bfstart.sh + starts/afstart.sh + starts/start_legacy.sh。
 //!
+//! 内核由 `kernel-supervisor.sh` 守护启动：记录每次退出的退出码/信号，异常退出自动重启，
+//! 避免内核崩溃后长时间断网；管理器 stop 时通过 `.kernel-stop` 标记让守护进程退出。
+//!
 //! 流程与 shell 版本一致：
 //! 1. `start`：停旧实例 -> 清理防火墙 -> 后台拉起 worker；
 //! 2. worker：启动前准备（配置、内核、规则集、配置装配）-> 后台启动内核 -> 启动后处理（防火墙）；
 //! 3. `stop`：按 pid 文件终止 -> 清理防火墙 -> killall 内核 -> 删除运行目录内核。
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use crate::ctx::Ctx;
 use crate::install::ensure_init;
@@ -49,8 +52,8 @@ pub fn dispatch(args: &[String]) -> i32 {
 
 /// 启动服务：主进程只负责清理并拉起后台 worker，随后立即返回。
 pub fn start(ctx: &mut Ctx) {
-    // 禁止多实例
-    if procx::core_running() {
+    // 禁止多实例（内核可能刚好处在守护进程的重启间隙，也要把守护进程算在内）
+    if procx::core_running() || supervisor_running(ctx) {
         stop(ctx);
     }
     stop_firewall(ctx);
@@ -119,17 +122,103 @@ pub fn bfstart(ctx: &mut Ctx) -> bool {
     true
 }
 
-/// 后台启动内核（start_legacy.sh）。
+fn supervisor_script(ctx: &Ctx) -> PathBuf {
+    ctx.tmpdir.join("kernel-supervisor.sh")
+}
+
+fn supervisor_pid_file(ctx: &Ctx) -> PathBuf {
+    ctx.tmpdir.join("kernel-supervisor.pid")
+}
+
+fn kernel_stop_flag(ctx: &Ctx) -> PathBuf {
+    ctx.tmpdir.join(".kernel-stop")
+}
+
+/// 守护进程是否在运行（读 pid 文件 + cmdline 校验，避免 pid 复用误判）。
+fn supervisor_running(ctx: &Ctx) -> bool {
+    let Some(pid) =
+        util::read(&supervisor_pid_file(ctx)).and_then(|text| text.trim().parse::<i32>().ok())
+    else {
+        return false;
+    };
+    if !procx::is_alive(pid) {
+        return false;
+    }
+    util::read(&PathBuf::from(format!("/proc/{pid}/cmdline")))
+        .map(|cmdline| cmdline.contains("kernel-supervisor.sh"))
+        .unwrap_or(false)
+}
+
+/// 生成内核守护脚本：启动内核、等待退出、记录退出码/信号、异常自动重启。
+fn write_supervisor_script(ctx: &Ctx) -> Option<PathBuf> {
+    let path = supervisor_script(ctx);
+    let script = r#"#!/bin/sh
+# ShellCrash-Rs 内核守护脚本（管理器生成，勿手改）
+# 1. 记录每次内核退出的退出码/信号，便于定位异常退出；
+# 2. 非管理器停止（无 .kernel-stop）时自动重启内核，避免长时间断网。
+TMPDIR="$1"
+shift
+: "${TMPDIR:=/tmp/ShellCrash}"
+LOG="$TMPDIR/CrashCore.log"
+EXIT_LOG="$TMPDIR/CrashCore-exit.log"
+PID_FILE="$TMPDIR/shellcrash.pid"
+STOP_FILE="$TMPDIR/.kernel-stop"
+RESTART_FILE="$TMPDIR/.kernel-restarts"
+ulimit -c unlimited 2>/dev/null
+echo "[$(date '+%Y-%m-%d %H:%M:%S')] supervisor started pid=$$" >> "$EXIT_LOG"
+while :; do
+    [ -f "$STOP_FILE" ] && break
+    [ -x "$1" ] || { echo "[$(date '+%Y-%m-%d %H:%M:%S')] core binary missing, supervisor exit" >> "$EXIT_LOG"; break; }
+    "$@" >> "$LOG" 2>&1 &
+    KPID=$!
+    echo "$KPID" > "$PID_FILE"
+    wait "$KPID"
+    RC=$?
+    SIG=""
+    [ "$RC" -gt 128 ] && SIG=" signal=$((RC-128))"
+    echo "[$(date '+%Y-%m-%d %H:%M:%S')] kernel exited rc=$RC$SIG" >> "$EXIT_LOG"
+    [ -f "$STOP_FILE" ] && break
+    N=$(cat "$RESTART_FILE" 2>/dev/null || echo 0)
+    N=$((N+1))
+    echo "$N" > "$RESTART_FILE"
+    if [ "$N" -le 20 ]; then sleep 3; else sleep 15; fi
+done
+echo "[$(date '+%Y-%m-%d %H:%M:%S')] supervisor stopped" >> "$EXIT_LOG"
+"#;
+    let _ = util::mkdir_p(&ctx.tmpdir);
+    if util::write(&path, script).is_err() {
+        return None;
+    }
+    util::chmod_x(&path);
+    Some(path)
+}
+
+/// 后台启动内核（start_legacy.sh）：通过守护脚本启动，日志/退出状态落盘。
 pub fn start_legacy(ctx: &Ctx) {
     let argv = ctx.core_command_argv();
     if argv.is_empty() {
         return;
     }
     let _ = util::mkdir_p(&ctx.tmpdir);
-    // 内核日志落到 TMPDIR/CrashCore.log，便于真机排障
-    let log_path = ctx.tmpdir.join("CrashCore.log");
-    if let Ok(pid) = procx::spawn_detached_with_log(&argv, &log_path) {
-        let _ = util::write(&ctx.pid_file(), &format!("{pid}\n"));
+    let Some(script) = write_supervisor_script(ctx) else {
+        return;
+    };
+    // 清理上次的停止标记与重启计数
+    util::remove_file(&kernel_stop_flag(ctx));
+    util::remove_file(&ctx.tmpdir.join(".kernel-restarts"));
+    let mut spawn_argv: Vec<String> = vec![
+        "/bin/sh".to_string(),
+        script.display().to_string(),
+        ctx.tmpdir.display().to_string(),
+    ];
+    spawn_argv.extend(argv.iter().cloned());
+    let envs = vec![(
+        "CRASHCORE_CRASH_LOG".to_string(),
+        ctx.tmpdir.join("CrashCore-crash.log").display().to_string(),
+    )];
+    let log_path = ctx.tmpdir.join("kernel-supervisor.log");
+    if let Ok(pid) = procx::spawn_detached_with_log_env(&spawn_argv, &log_path, &envs) {
+        let _ = util::write(&supervisor_pid_file(ctx), &format!("{pid}\n"));
     }
 }
 
@@ -235,6 +324,13 @@ fn first_error_line(log_path: &Path) -> Option<String> {
 /// 停止服务（start.sh stop）。
 pub fn stop(ctx: &mut Ctx) {
     logx::log(ctx, "ShellCrash服务即将关闭……", None);
+    // 先放停止标记，阻止守护进程重启内核
+    let _ = util::write(&kernel_stop_flag(ctx), "1\n");
+    if let Some(pid) =
+        util::read(&supervisor_pid_file(ctx)).and_then(|text| text.trim().parse::<i32>().ok())
+    {
+        procx::send_signal(pid, procx::SIGTERM);
+    }
     if let Some(text) = util::read(&ctx.pid_file()) {
         if let Ok(pid) = text.trim().parse::<i32>() {
             procx::send_signal(pid, procx::SIGTERM);
