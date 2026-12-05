@@ -1,4 +1,4 @@
-//! 功能设置菜单（对应 menus/2_settings.sh）：流量过滤、端口/秘钥、IPv6、配置备份还原。
+//! 功能设置菜单（对应 menus/2_settings.sh）：DNS 设置、流量过滤、端口/秘钥、IPv6、配置备份还原。
 
 use std::path::Path;
 
@@ -21,28 +21,39 @@ pub fn settings(ctx: &mut Ctx) {
         line();
         println!("\u{1b}[30;47m欢迎使用功能设置菜单：\u{1b}[0m");
         line();
-        println!(" 1 透明路由\u{1b}[32m流量过滤\u{1b}[0m");
+        println!(" 1 路由模式设置：\t\u{1b}[36mTproxy模式\u{1b}[0m（固定）");
+        println!(" 2 DNS设置：\t\t\u{1b}[36mmix\u{1b}[0m");
+        println!(" 3 透明路由\u{1b}[32m流量过滤\u{1b}[0m");
         if !ctx.disoverride() {
-            println!(" 2 跳过证书验证：\t\u{1b}[36m{skip_cert}\u{1b}[0m");
-            println!(" 3 启用域名嗅探:\t\u{1b}[36m{sniffer_on}\u{1b}[0m");
-            println!(" 4 自定义\u{1b}[32m端口及秘钥\u{1b}[0m");
+            println!(" 4 跳过证书验证：\t\u{1b}[36m{skip_cert}\u{1b}[0m");
+            println!(" 5 启用域名嗅探:\t\u{1b}[36m{sniffer_on}\u{1b}[0m");
+            println!(" 6 自定义\u{1b}[32m端口及秘钥\u{1b}[0m");
         }
         println!(
-            " 5 ipv6设置：\t\t\u{1b}[36m{}\u{1b}[0m",
+            " 8 ipv6设置：\t\t\u{1b}[36m{}\u{1b}[0m",
             ctx.get_str("ipv6_redir")
         );
         line();
-        println!(" 6 \u{1b}[31m重置/备份/还原\u{1b}[0m脚本设置");
+        println!(" 9 \u{1b}[31m重置/备份/还原\u{1b}[0m脚本设置");
         println!(" 0 返回上级菜单 \u{1b}[0m");
         line();
         let num = util::input("请输入对应数字 > ");
         match num.as_str() {
             "0" => return,
             "1" => {
+                line();
+                println!("当前路由模式：\u{1b}[36mTproxy模式\u{1b}[0m（固定）");
+                println!(
+                    "\u{1b}[33m本版本只保留 Tproxy 模式，Redir / 混合 / Tun / 旁路由转发已移除\u{1b}[0m"
+                );
+                util::sleep_secs(1);
+            }
+            "2" => dns_settings(ctx),
+            "3" => {
                 set_fw_filter(ctx);
                 util::sleep_secs(1);
             }
-            "2" => {
+            "4" => {
                 line();
                 let value = if ctx.get_str("skip_cert") == "OFF" {
                     println!("\u{1b}[33m已设为开启跳过本地证书验证！！\u{1b}[0m");
@@ -53,12 +64,12 @@ pub fn settings(ctx: &mut Ctx) {
                 };
                 ctx.set("skip_cert", value);
             }
-            "3" => {
+            "5" => {
                 line();
                 let next = if ctx.sniffer() { "OFF" } else { "ON" };
                 ctx.set("sniffer", next);
             }
-            "4" => {
+            "6" => {
                 if crate::procx::core_running() {
                     line();
                     println!("\u{1b}[33m检测到服务正在运行，需要先停止服务！\u{1b}[0m");
@@ -71,8 +82,237 @@ pub fn settings(ctx: &mut Ctx) {
                     set_adv_config(ctx);
                 }
             }
-            "5" => set_ipv6(ctx),
-            "6" => config_backup_menu(ctx),
+            "8" => set_ipv6(ctx),
+            "9" => config_backup_menu(ctx),
+            _ => errornum(),
+        }
+    }
+}
+
+/// DNS 设置（对应上游「2 DNS设置」，只保留 CrashCore-Rs 支持的能力）。
+///
+/// 内核仅支持 MIX（fake-ip）模式：CN 域名走真实 IP，其他走 fake-ip。
+/// Route/Redir 模式需要“DNS 经代理查询”，内核 detour 未实现，因此不提供；
+/// ECS 优化内核尚未实现，也已移除。
+fn dns_settings(ctx: &mut Ctx) {
+    loop {
+        let protect = if ctx.get_str("dns_protect").is_empty() {
+            "ON"
+        } else {
+            ctx.get_str("dns_protect")
+        };
+        let hosts = if ctx.get_str("hosts_opt").is_empty() {
+            "ON"
+        } else {
+            ctx.get_str("hosts_opt")
+        };
+        line();
+        println!(
+            "当前DNS运行模式为：\u{1b}[30;47m mix \u{1b}[0m   ——CN域名 realip、其他 fake-ip 分流"
+        );
+        println!(
+            "\u{1b}[33mRoute / Redir 模式需要内核支持“DNS 经代理查询”（detour），当前内核不支持，未提供切换；ECS 优化内核尚未实现\u{1b}[0m"
+        );
+        line();
+        println!(" 1 DNS防泄漏：  \u{1b}[36m{protect}\u{1b}[0m      ———启用时少量网站可能连接卡顿");
+        println!(" 2 Hosts优化：  \u{1b}[36m{hosts}\u{1b}[0m      ———调用本机hosts并劫持NTP服务");
+        println!(
+            " 3 DNS劫持端口：\u{1b}[36m{}\u{1b}[0m",
+            ctx.dns_redir_port()
+        );
+        println!(" 4 管理 MIX 模式 Fake-ip 过滤列表");
+        println!(" 5 修改 DNS 服务器");
+        line();
+        println!(" 0 返回上级菜单");
+        line();
+        let num = util::input("请输入对应数字 > ");
+        match num.as_str() {
+            "0" => return,
+            "1" => {
+                line();
+                let next = if ctx.get_str("dns_protect") == "OFF" {
+                    println!("\u{1b}[32m已开启 DNS 防泄漏！\u{1b}[0m");
+                    "ON"
+                } else {
+                    println!("\u{1b}[33m已关闭 DNS 防泄漏（非 CN 域名会走最终 DNS）\u{1b}[0m");
+                    "OFF"
+                };
+                ctx.set("dns_protect", next);
+                println!("\u{1b}[33m需要重启服务后生效！\u{1b}[0m");
+                util::sleep_secs(1);
+            }
+            "2" => {
+                line();
+                let next = if ctx.get_str("hosts_opt") == "OFF" {
+                    println!("\u{1b}[32m已开启 Hosts 优化（本机 hosts + NTP 劫持）\u{1b}[0m");
+                    "ON"
+                } else {
+                    println!("\u{1b}[33m已关闭 Hosts 优化\u{1b}[0m");
+                    "OFF"
+                };
+                ctx.set("hosts_opt", next);
+                println!("\u{1b}[33m需要重启服务后生效！\u{1b}[0m");
+                util::sleep_secs(1);
+            }
+            "3" => set_dns_port(ctx),
+            "4" => fakeip_filter_menu(ctx),
+            "5" => dns_server_menu(ctx),
+            _ => errornum(),
+        }
+    }
+}
+
+/// 修改 DNS 监听/劫持端口（同时保证 REDIRECT 目标一致）。
+fn set_dns_port(ctx: &mut Ctx) {
+    line();
+    println!("当前 DNS 端口：\u{1b}[36m{}\u{1b}[0m", ctx.dns_redir_port());
+    println!("\u{1b}[33m改端口后需要重启服务；防火墙会把 53 重定向到该端口\u{1b}[0m");
+    let port = util::input("请输入新的DNS端口(1-65535，0返回) > ");
+    if port.is_empty() || port.trim() == "0" {
+        return;
+    }
+    if status::check_port(ctx, &port) {
+        let value = port.trim().to_string();
+        ctx.set("dns_port", &value);
+        // 让 dns_redir_port 跟随 dns_port，避免监听口与 REDIRECT 目标不一致
+        ctx.unset("dns_redir_port");
+        println!("\u{1b}[32m设置成功！！！请重启服务生效\u{1b}[0m");
+        util::sleep_secs(1);
+    } else {
+        util::sleep_secs(1);
+    }
+}
+
+/// MIX 模式 Fake-ip 过滤列表管理。
+fn fakeip_filter_menu(ctx: &mut Ctx) {
+    let custom = ctx.configs_dir().join("fake_ip_filter");
+    let public = ctx.configs_dir().join("fake_ip_filter.list");
+    loop {
+        let custom_text = util::read(&custom).unwrap_or_default();
+        let public_text = util::read(&public).unwrap_or_default();
+        let merged = format!("{custom_text}\n{public_text}");
+        let filters = crate::singbox::dns::classify_fake_ip_filters(&merged);
+        line();
+        println!("\u{1b}[30;47mMIX 模式 Fake-ip 过滤列表\u{1b}[0m");
+        println!(
+            "生效条目：精确域名 \u{1b}[36m{}\u{1b}[0m / 后缀 \u{1b}[36m{}\u{1b}[0m / 正则 \u{1b}[36m{}\u{1b}[0m",
+            filters.domains.len(),
+            filters.suffixes.len(),
+            filters.regexes.len()
+        );
+        println!(
+            "自定义 {} 行（{}），公共列表 {} 行",
+            custom_text.lines().filter(|l| !l.trim().is_empty()).count(),
+            custom.display(),
+            public_text.lines().filter(|l| !l.trim().is_empty()).count()
+        );
+        println!("\u{1b}[33m格式：域名 / *.后缀 / +.后缀 / 含 * 的正则；# 开头为注释；命中列表的域名走直连解析\u{1b}[0m");
+        line();
+        println!(" 1 追加自定义条目");
+        println!(" 2 查看自定义条目");
+        println!(" 3 清空自定义条目");
+        println!(" 0 返回上级菜单");
+        let num = util::input("请输入对应数字 > ");
+        match num.as_str() {
+            "0" => return,
+            "1" => {
+                line();
+                println!("逐行输入，空行结束（写入 {})", custom.display());
+                let mut added = 0usize;
+                loop {
+                    let text = util::input("> ");
+                    let text = text.trim().to_string();
+                    if text.is_empty() {
+                        break;
+                    }
+                    if text.starts_with('#') {
+                        continue;
+                    }
+                    let mut content = util::read(&custom).unwrap_or_default();
+                    if !content.is_empty() && !content.ends_with('\n') {
+                        content.push('\n');
+                    }
+                    content.push_str(&text);
+                    content.push('\n');
+                    let _ = util::write(&custom, &content);
+                    added += 1;
+                }
+                println!("\u{1b}[32m已追加 {added} 条；需要重启服务后生效！\u{1b}[0m");
+                util::sleep_secs(1);
+            }
+            "2" => {
+                line();
+                if custom_text.trim().is_empty() {
+                    println!("（自定义列表为空）");
+                } else {
+                    print!("{custom_text}");
+                }
+                line();
+                let _ = util::input("按回车返回 > ");
+            }
+            "3" => {
+                line();
+                let res = util::input("确认清空自定义条目？（公共列表不受影响）[1/0] > ");
+                if res == "1" {
+                    let _ = util::write(&custom, "");
+                    println!("\u{1b}[32m已清空，需要重启服务后生效！\u{1b}[0m");
+                }
+                util::sleep_secs(1);
+            }
+            _ => errornum(),
+        }
+    }
+}
+
+/// 修改 DNS 服务器（直连/最终/引导）。
+fn dns_server_menu(ctx: &mut Ctx) {
+    loop {
+        line();
+        println!("\u{1b}[30;47m修改 DNS 服务器\u{1b}[0m");
+        println!("\u{1b}[33m支持 udp / tcp / tls(DoT) / https(DoH)，多个用逗号分隔时只取第一个；改完需重启服务\u{1b}[0m");
+        line();
+        println!(
+            " 1 直连DNS（CN域名/直连解析）：\u{1b}[36m{}\u{1b}[0m",
+            ctx.dns_nameserver()
+        );
+        println!(
+            " 2 最终DNS（其他域名）：      \u{1b}[36m{}\u{1b}[0m",
+            ctx.dns_fallback()
+        );
+        println!(
+            " 3 引导DNS（解析DNS域名）：   \u{1b}[36m{}\u{1b}[0m",
+            ctx.dns_resolver()
+        );
+        println!(" 4 恢复默认");
+        println!(" 0 返回上级菜单");
+        line();
+        let num = util::input("请输入对应数字 > ");
+        match num.as_str() {
+            "0" => return,
+            "1" | "2" | "3" => {
+                let (key, label) = match num.as_str() {
+                    "1" => ("dns_nameserver", "直连DNS"),
+                    "2" => ("dns_fallback", "最终DNS"),
+                    _ => ("dns_resolver", "引导DNS"),
+                };
+                line();
+                println!("当前{label}：{}", ctx.get_str(key));
+                println!("示例：https://dns.alidns.com/dns-query 或 223.5.5.5 或 tls://1.1.1.1");
+                let text = util::input("请输入新的地址（回车取消）> ");
+                let text = text.trim();
+                if !text.is_empty() {
+                    ctx.set(key, text);
+                    println!("\u{1b}[32m设置成功！！！需要重启服务后生效\u{1b}[0m");
+                    util::sleep_secs(1);
+                }
+            }
+            "4" => {
+                for key in ["dns_nameserver", "dns_fallback", "dns_resolver"] {
+                    ctx.unset(key);
+                }
+                println!("\u{1b}[32m已恢复默认 DNS 设置，需要重启服务后生效\u{1b}[0m");
+                util::sleep_secs(1);
+            }
             _ => errornum(),
         }
     }
@@ -845,7 +1085,12 @@ pub fn set_adv_config(ctx: &mut Ctx) {
 fn input_port(ctx: &mut Ctx, key: &str) {
     let port = util::input("请输入端口号(1-65535) > ");
     if status::check_port(ctx, &port) {
-        ctx.set(key, port.trim());
+        let value = port.trim().to_string();
+        ctx.set(key, &value);
+        // DNS 监听口变化时让 dns_redir_port 跟随，避免 REDIRECT 目标错位
+        if key == "dns_port" {
+            ctx.unset("dns_redir_port");
+        }
         println!("\u{1b}[32m设置成功！！！\u{1b}[0m");
     } else {
         util::sleep_secs(1);

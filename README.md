@@ -195,6 +195,22 @@ tools/pack.sh                  # 只生成运行包 ShellCrash-Rs.tar.gz
   `"cache_capacity": 4096`（不写或 `0` = 默认 16384）；
 - 注意 `jsons/dns.json` 是**完整覆盖**文件，必须包含完整 DNS 配置，不是增量片段。
 
+## DNS 设置菜单
+
+功能设置 → 「2 DNS设置」只保留 CrashCore-Rs 支持的项：
+
+| 菜单项 | 说明 |
+|---|---|
+| 当前模式 | MIX（CN 域名 realip、其他 fake-ip），固定不可切换 |
+| DNS 防泄漏 | `dns_protect`，默认 ON |
+| Hosts 优化 | `hosts_opt`，默认 ON（本机 hosts + NTP 劫持） |
+| DNS 劫持端口 | 同时调整监听口与 iptables REDIRECT 目标，保持两者一致 |
+| Fake-ip 过滤列表 | 管理 `configs/fake_ip_filter`（命中条目走直连解析，不分配 fake-ip） |
+| 修改 DNS 服务器 | 直连 / 最终 / 引导 DNS，支持 `udp`、`tcp`、DoT、DoH |
+
+未提供：**Route / Redir 模式**（需要内核“DNS 经代理查询”即 detour，当前内核不支持）、
+**ECS 优化**（内核未实现）。
+
 ## 嗅探能力边界（内核 0.13.1）
 
 - TCP 嗅探：TLS ClientHello SNI、HTTP Host（含分片 ClientHello 重组）
