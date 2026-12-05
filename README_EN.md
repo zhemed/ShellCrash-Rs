@@ -14,7 +14,7 @@ is possible.
 
 ## Features
 
-- iKuai / arm64 / musl target, **CrashCore-Rs 0.12.2** (Rust kernel, sing-box-compatible config subset)
+- iKuai / arm64 / musl target, **CrashCore-Rs 0.13.1** (Rust kernel, sing-box-compatible config subset)
 - Tproxy transparent proxy (TCP + UDP) with iptables
 - LAN-only hijacking (no local traffic, no bypass router forwarding)
 - IPv6 support, CN-IP bypass, QUIC filtering, LAN MAC/IP allow/deny lists, common-port filtering
