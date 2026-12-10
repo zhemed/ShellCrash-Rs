@@ -230,14 +230,17 @@ fn setup_alias_bin(crashdir: &Path, my_alias: &str) {
             my_alias
         );
         println!(
-            "\u{1b}[33m  该入口用于非登录 shell 直接执行 `{}`；当前只有 /etc/profile 的 alias 生效（需登录 shell）。\u{1b}[0m",
+            "\u{1b}[33m  历史上该目录由系统提供：旧版安装器会写入 {}/{}（入口），同时 /etc/profile 里写 alias；\u{1b}[0m",
+            bin_dir.display(),
             my_alias
         );
         println!(
-            "\u{1b}[33m  修复：请让系统管理员把 {} 加入 PATH（或创建该目录后重新执行 `crash -i`），或手工创建入口：{} -> {}。\u{1b}[0m",
-            bin_dir.display(),
-            bin_dir.join(my_alias).display(),
-            crashdir.join("crash").display()
+            "\u{1b}[33m  两者配合下任意 shell 都能使用 `{}`。当前系统缺少该目录，只剩登录 shell 的 alias。\u{1b}[0m",
+            my_alias
+        );
+        println!(
+            "\u{1b}[33m  处理：请系统管理员恢复 {}（与之前系统一致），然后重新执行 `crash -i`，安装器会写入入口。\u{1b}[0m",
+            bin_dir.display()
         );
         return;
     }
@@ -254,8 +257,9 @@ fn setup_alias_bin(crashdir: &Path, my_alias: &str) {
     util::symlink(&target, &link);
     if !path_contains_dir(bin_dir) {
         println!(
-            "\u{1b}[33m已创建 {}，但当前 PATH 未包含该目录，部分 shell 可能仍找不到 `{}`。\u{1b}[0m",
+            "\u{1b}[33m已创建 {}；当前 PATH 未包含 {}，非登录 shell 可能无法直接执行 `{}`（旧系统 PATH 包含该目录）。\u{1b}[0m",
             link.display(),
+            bin_dir.display(),
             my_alias
         );
     }
