@@ -1,6 +1,6 @@
 [package]
 name = "shellcrash"
-version = "2.2.14"
+version = "2.2.15"
 edition = "2021"
 rust-version = "1.75"
 license = "GPL-3.0-only"

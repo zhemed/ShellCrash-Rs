@@ -306,13 +306,21 @@ fn clean_package_cache() {
     }
 }
 
-/// 卸载（对应 menus/uninstall.sh）。
+/// 卸载（菜单入口）：只保留一次不可逆确认，不再询问“是否保留配置”。
 pub fn uninstall(ctx: &Ctx) {
-    let res = util::input("确认卸载ShellCrash？(警告：该操作不可逆！)[1/0] > ");
+    let res = util::input("确认卸载ShellCrash？(配置与订阅文件会一并删除，不可逆)[1/0] > ");
     if res != "1" {
         println!("\u{1b}[31m操作已取消！\u{1b}[0m");
         return;
     }
+    uninstall_now(ctx);
+}
+
+/// 无交互卸载（`crash -u` 专用）：直接全量删除，不提问。
+///
+/// 历史版本会询问“是否保留脚本配置及订阅文件”；实际使用中这一步只会增加误操作，
+/// 需要保留配置的场景应自行备份，因此统一为全量卸载。
+pub fn uninstall_now(ctx: &Ctx) {
     let mut ctx2 = ctx.clone();
     service::stop(&mut ctx2);
 
@@ -321,25 +329,7 @@ pub fn uninstall(ctx: &Ctx) {
         println!("\u{1b}[31m环境变量配置有误，请尝试手动移除安装目录！\u{1b}[0m");
         util::sleep_secs(1);
     } else {
-        let keep = util::input("是否保留脚本配置及订阅文件？[1/0] > ");
-        if keep == "1" {
-            let backup = ctx.tmpdir.join("configs_bak");
-            let jsons_bak = ctx.tmpdir.join("jsons_bak");
-            let _ = util::mkdir_p(&ctx.tmpdir);
-            let _ = util::rename(&ctx.configs_dir(), &backup);
-            let _ = util::rename(&ctx.jsons_dir(), &jsons_bak);
-            for entry in util::list_dir(crashdir) {
-                if entry.is_dir() && !entry.is_symlink() {
-                    util::remove_dir_all(&entry);
-                } else {
-                    util::remove_file(&entry);
-                }
-            }
-            let _ = util::rename(&backup, &ctx.configs_dir());
-            let _ = util::rename(&jsons_bak, &ctx.jsons_dir());
-        } else {
-            util::remove_dir_all(crashdir);
-        }
+        util::remove_dir_all(crashdir);
     }
 
     // 移除环境变量与快捷命令

@@ -57,7 +57,7 @@ pub fn main_entry() -> i32 {
         }
         Some("-u") => {
             let ctx = init_ctx();
-            menu::uninstall(&ctx);
+            install::uninstall_now(&ctx);
             0
         }
         Some("-h") | Some("--help") | Some("help") => {
@@ -127,7 +127,7 @@ pub fn main_entry() -> i32 {
             println!("欢迎使用ShellCrash-Rs");
             println!("-----------------------------------------");
             println!(" -h 帮助列表");
-            println!(" -u 卸载脚本");
+            println!(" -u 卸载脚本（不询问，配置/订阅一并删除）");
             println!(" -i 初始化脚本");
             println!("-----------------------------------------");
             println!(" crash -s start\t启动服务");
@@ -148,7 +148,7 @@ fn print_help() {
     println!("  （无参数）        进入交互菜单");
     println!("  -s start|stop|restart  服务启停");
     println!("  -i               初始化安装目录与配置");
-    println!("  -u               卸载 ShellCrash-Rs");
+    println!("  -u               卸载 ShellCrash-Rs（不询问，配置/订阅一并删除）");
     println!("  -h, --help       显示帮助");
     println!("  -v, --version    显示版本");
     println!();
