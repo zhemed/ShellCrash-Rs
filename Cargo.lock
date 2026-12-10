@@ -76,7 +76,7 @@ dependencies = [
 
 [[package]]
 name = "shellcrash"
-version = "2.2.16"
+version = "2.2.17"
 dependencies = [
  "serde_json",
 ]

@@ -214,9 +214,8 @@ fn setup_profile(ctx: &Ctx, my_alias: &str) {
 
 /// 创建 /usr/local/bin/<alias> 快捷入口（软链到 crash）。
 ///
-/// 历史上该入口与 `/etc/profile` 的 alias 是“双保险”：alias 只对登录 shell 生效，
-/// 本入口让任意 shell 都能直接执行快捷命令。目录不存在/被占用/不在 PATH 时必须明确提示，
-/// 避免像旧版那样静默跳过、装完才发现 `sc: command not found`。
+/// 目录不存在或被占用时静默跳过：`/etc/profile` 的 alias 已覆盖登录 shell，
+/// 该入口只是让任意 shell 也能直接使用快捷命令。
 fn setup_alias_bin(crashdir: &Path, my_alias: &str) {
     if my_alias.is_empty() {
         return;
@@ -224,55 +223,15 @@ fn setup_alias_bin(crashdir: &Path, my_alias: &str) {
     let bin_dir_buf = alias_bin_dir();
     let bin_dir = bin_dir_buf.as_path();
     if !bin_dir.is_dir() {
-        println!(
-            "\u{1b}[33m未找到系统目录 {}，跳过该目录的入口（`{}` 快捷指令仍可用）。\u{1b}[0m",
-            bin_dir.display(),
-            my_alias
-        );
-        println!(
-            "\u{1b}[33m  /etc/profile 里的 alias {} 已写入：登录 shell（或执行过 . /etc/profile 的会话）可直接使用；\u{1b}[0m",
-            my_alias
-        );
-        println!(
-            "\u{1b}[33m  缺的只是 {}/{} 这个任意 shell 都可用的入口（旧系统由该目录提供，两入口并存）。\u{1b}[0m",
-            bin_dir.display(),
-            my_alias
-        );
-        println!(
-            "\u{1b}[33m  如需与之前系统一致：请系统管理员恢复 {}，然后重新执行 `crash -i`，安装器会写入该入口。\u{1b}[0m",
-            bin_dir.display()
-        );
         return;
     }
     let link = bin_dir.join(my_alias);
     // 不覆盖系统已有同名命令；同名旧文件（旧版 shell 包装脚本）则替换
     if link.exists() && !is_our_alias(&link) {
-        println!(
-            "\u{1b}[33m{} 已存在且不是本程序的入口，未覆盖；如需快捷命令请手工处理。\u{1b}[0m",
-            link.display()
-        );
         return;
     }
     let target = crashdir.join("crash");
     util::symlink(&target, &link);
-    if !path_contains_dir(bin_dir) {
-        println!(
-            "\u{1b}[33m已创建 {}；当前 PATH 未包含 {}，非登录 shell 可能无法直接执行 `{}`（旧系统 PATH 包含该目录）。\u{1b}[0m",
-            link.display(),
-            bin_dir.display(),
-            my_alias
-        );
-    }
-}
-
-/// 判断目录是否在当前 PATH 中。
-fn path_contains_dir(dir: &Path) -> bool {
-    std::env::var("PATH")
-        .map(|path| {
-            path.split(':')
-                .any(|entry| !entry.is_empty() && Path::new(entry) == dir)
-        })
-        .unwrap_or(false)
 }
 
 fn is_our_alias(link: &Path) -> bool {

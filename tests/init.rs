@@ -177,31 +177,3 @@ fn init_reads_legacy_shell_config() {
 
     let _ = std::fs::remove_dir_all(&sb.root);
 }
-
-#[test]
-fn init_warns_when_alias_bin_dir_missing() {
-    // 新系统可能没有 /usr/local/bin：此时必须明确提示，而不是静默跳过
-    let mut sb = Sandbox::new("no-bin-dir");
-    sb.alias_bin_dir = sb.root.join("missing-bin");
-    std::fs::write(sb.crashdir().join("version"), "2.0.0\n").unwrap();
-    std::fs::write(sb.crashdir().join("crash"), "# placeholder\n").unwrap();
-
-    let out = sb.run_init();
-    assert!(out.status.success());
-    let text = format!(
-        "{}{}",
-        String::from_utf8_lossy(&out.stdout),
-        String::from_utf8_lossy(&out.stderr)
-    );
-    assert!(text.contains("未找到系统目录"), "缺少目录缺失告警：{text}");
-    assert!(
-        text.contains("快捷指令仍可用"),
-        "告警应说明 alias 仍可用：{text}"
-    );
-    assert!(text.contains("crash -i"), "告警未给出修复方式：{text}");
-    // profile 的 alias 仍应写入（登录 shell 可用）
-    let profile = std::fs::read_to_string(sb.root.join("profile")).unwrap();
-    assert!(profile.contains("alias sc="), "{profile}");
-
-    let _ = std::fs::remove_dir_all(&sb.root);
-}
