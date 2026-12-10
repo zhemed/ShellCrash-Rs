@@ -9,6 +9,7 @@ fn crash_bin() -> PathBuf {
 
 struct Sandbox {
     root: PathBuf,
+    alias_bin_dir: PathBuf,
 }
 
 impl Sandbox {
@@ -19,7 +20,11 @@ impl Sandbox {
         std::fs::create_dir_all(root.join("crashdir")).unwrap();
         std::fs::create_dir_all(root.join("bin")).unwrap();
         std::fs::write(root.join("profile"), "# /etc/profile\n").unwrap();
-        Sandbox { root }
+        let alias_bin_dir = root.join("bin");
+        Sandbox {
+            root,
+            alias_bin_dir,
+        }
     }
 
     fn crashdir(&self) -> PathBuf {
@@ -36,7 +41,7 @@ impl Sandbox {
                 "https://raw.githubusercontent.com/zhemed/ShellCrash-Rs/main",
             )
             .env("__profile_path", self.root.join("profile"))
-            .env("__alias_bin_dir", self.root.join("bin"))
+            .env("__alias_bin_dir", &self.alias_bin_dir)
             .output()
             .expect("运行 crash -i 失败")
     }
@@ -169,6 +174,33 @@ fn init_reads_legacy_shell_config() {
     assert!(cfg.contains("authentication=user:pass"), "{cfg}");
     // 版本号已更新
     assert!(cfg.contains("versionsh_l=1.9.4-ikuai"), "{cfg}");
+
+    let _ = std::fs::remove_dir_all(&sb.root);
+}
+
+#[test]
+fn init_warns_when_alias_bin_dir_missing() {
+    // 新系统可能没有 /usr/local/bin：此时必须明确提示，而不是静默跳过
+    let mut sb = Sandbox::new("no-bin-dir");
+    sb.alias_bin_dir = sb.root.join("missing-bin");
+    std::fs::write(sb.crashdir().join("version"), "2.0.0\n").unwrap();
+    std::fs::write(sb.crashdir().join("crash"), "# placeholder\n").unwrap();
+
+    let out = sb.run_init();
+    assert!(out.status.success());
+    let text = format!(
+        "{}{}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert!(
+        text.contains("未找到快捷命令目录"),
+        "缺少目录缺失告警：{text}"
+    );
+    assert!(text.contains("crash -i"), "告警未给出修复方式：{text}");
+    // profile 的 alias 仍应写入（登录 shell 可用）
+    let profile = std::fs::read_to_string(sb.root.join("profile")).unwrap();
+    assert!(profile.contains("alias sc="), "{profile}");
 
     let _ = std::fs::remove_dir_all(&sb.root);
 }

@@ -213,6 +213,10 @@ fn setup_profile(ctx: &Ctx, my_alias: &str) {
 }
 
 /// 创建 /usr/local/bin/<alias> 快捷入口（软链到 crash）。
+///
+/// 历史上该入口与 `/etc/profile` 的 alias 是“双保险”：alias 只对登录 shell 生效，
+/// 本入口让任意 shell 都能直接执行快捷命令。目录不存在/被占用/不在 PATH 时必须明确提示，
+/// 避免像旧版那样静默跳过、装完才发现 `sc: command not found`。
 fn setup_alias_bin(crashdir: &Path, my_alias: &str) {
     if my_alias.is_empty() {
         return;
@@ -220,15 +224,51 @@ fn setup_alias_bin(crashdir: &Path, my_alias: &str) {
     let bin_dir_buf = alias_bin_dir();
     let bin_dir = bin_dir_buf.as_path();
     if !bin_dir.is_dir() {
+        println!(
+            "\u{1b}[33m未找到快捷命令目录 {}，已跳过 `{}` 入口创建。\u{1b}[0m",
+            bin_dir.display(),
+            my_alias
+        );
+        println!(
+            "\u{1b}[33m  该入口用于非登录 shell 直接执行 `{}`；当前只有 /etc/profile 的 alias 生效（需登录 shell）。\u{1b}[0m",
+            my_alias
+        );
+        println!(
+            "\u{1b}[33m  修复：请让系统管理员把 {} 加入 PATH（或创建该目录后重新执行 `crash -i`），或手工创建入口：{} -> {}。\u{1b}[0m",
+            bin_dir.display(),
+            bin_dir.join(my_alias).display(),
+            crashdir.join("crash").display()
+        );
         return;
     }
     let link = bin_dir.join(my_alias);
     // 不覆盖系统已有同名命令；同名旧文件（旧版 shell 包装脚本）则替换
     if link.exists() && !is_our_alias(&link) {
+        println!(
+            "\u{1b}[33m{} 已存在且不是本程序的入口，未覆盖；如需快捷命令请手工处理。\u{1b}[0m",
+            link.display()
+        );
         return;
     }
     let target = crashdir.join("crash");
     util::symlink(&target, &link);
+    if !path_contains_dir(bin_dir) {
+        println!(
+            "\u{1b}[33m已创建 {}，但当前 PATH 未包含该目录，部分 shell 可能仍找不到 `{}`。\u{1b}[0m",
+            link.display(),
+            my_alias
+        );
+    }
+}
+
+/// 判断目录是否在当前 PATH 中。
+fn path_contains_dir(dir: &Path) -> bool {
+    std::env::var("PATH")
+        .map(|path| {
+            path.split(':')
+                .any(|entry| !entry.is_empty() && Path::new(entry) == dir)
+        })
+        .unwrap_or(false)
 }
 
 fn is_our_alias(link: &Path) -> bool {
