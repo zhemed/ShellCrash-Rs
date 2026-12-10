@@ -193,9 +193,10 @@ fn init_warns_when_alias_bin_dir_missing() {
         String::from_utf8_lossy(&out.stdout),
         String::from_utf8_lossy(&out.stderr)
     );
+    assert!(text.contains("未找到系统目录"), "缺少目录缺失告警：{text}");
     assert!(
-        text.contains("未找到快捷命令目录"),
-        "缺少目录缺失告警：{text}"
+        text.contains("快捷指令仍可用"),
+        "告警应说明 alias 仍可用：{text}"
     );
     assert!(text.contains("crash -i"), "告警未给出修复方式：{text}");
     // profile 的 alias 仍应写入（登录 shell 可用）
