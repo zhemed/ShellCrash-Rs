@@ -225,21 +225,21 @@ fn setup_alias_bin(crashdir: &Path, my_alias: &str) {
     let bin_dir = bin_dir_buf.as_path();
     if !bin_dir.is_dir() {
         println!(
-            "\u{1b}[33m未找到快捷命令目录 {}，已跳过 `{}` 入口创建。\u{1b}[0m",
+            "\u{1b}[33m未找到系统目录 {}，跳过该目录的入口（`{}` 快捷指令仍可用）。\u{1b}[0m",
             bin_dir.display(),
             my_alias
         );
         println!(
-            "\u{1b}[33m  历史上该目录由系统提供：旧版安装器会写入 {}/{}（入口），同时 /etc/profile 里写 alias；\u{1b}[0m",
+            "\u{1b}[33m  /etc/profile 里的 alias {} 已写入：登录 shell（或执行过 . /etc/profile 的会话）可直接使用；\u{1b}[0m",
+            my_alias
+        );
+        println!(
+            "\u{1b}[33m  缺的只是 {}/{} 这个任意 shell 都可用的入口（旧系统由该目录提供，两入口并存）。\u{1b}[0m",
             bin_dir.display(),
             my_alias
         );
         println!(
-            "\u{1b}[33m  两者配合下任意 shell 都能使用 `{}`。当前系统缺少该目录，只剩登录 shell 的 alias。\u{1b}[0m",
-            my_alias
-        );
-        println!(
-            "\u{1b}[33m  处理：请系统管理员恢复 {}（与之前系统一致），然后重新执行 `crash -i`，安装器会写入入口。\u{1b}[0m",
+            "\u{1b}[33m  如需与之前系统一致：请系统管理员恢复 {}，然后重新执行 `crash -i`，安装器会写入该入口。\u{1b}[0m",
             bin_dir.display()
         );
         return;
