@@ -2,14 +2,17 @@
 
 ## 工具链
 
-- Rust 1.75+（本仓库在 1.99 上开发）
-- 交叉编译到 iKuai：`rustup target add aarch64-unknown-linux-musl` + `gcc-aarch64-linux-gnu`
-  （只需它作为链接器驱动；musl CRT/libc 由 Rust 自带）
+- Rust **1.100.1**：仓库根 `rust-toolchain.toml` 已钉版本（含 `rustfmt`、`clippy` 与
+  `aarch64-unknown-linux-musl` target），进入仓库后 rustup 会自动装好并对齐，无需手动 `rustup target add`。
+  fmt/clippy/test 门禁都按这个版本跑——换版本会让 clippy 的 `-D warnings` 结果漂移。
+- 交叉编译到 iKuai 还需要 `gcc-aarch64-linux-gnu`（只作为链接器驱动；musl CRT/libc 由 Rust 自带）
 
 ```sh
-rustup target add aarch64-unknown-linux-musl
 sudo apt-get install -y gcc-aarch64-linux-gnu
 ```
+
+> 手动装 Rust 时用 `rustup toolchain install 1.100.1 --profile minimal \
+>   --component rustfmt --component clippy --target aarch64-unknown-linux-musl`。
 
 ## 构建与测试
 

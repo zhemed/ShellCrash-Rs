@@ -2,7 +2,7 @@
 name = "shellcrash"
 version = "2.2.18"
 edition = "2021"
-rust-version = "1.75"
+rust-version = "1.100"
 license = "GPL-3.0-only"
 description = "ShellCrash-Rs：ShellCrash 的 Rust 重写版（iKuai / arm64 / Tproxy + iptables + sing-box）"
 repository = "https://github.com/zhemed/ShellCrash-Rs"

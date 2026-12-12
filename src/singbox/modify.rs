@@ -652,10 +652,7 @@ pub fn check_config_text(ctx: &Ctx, path: &Path) -> bool {
     }
     // 清理多余逗号
     let cleaned = cleanup_commas(&text);
-    if util::write(path, &cleaned).is_err() {
-        return false;
-    }
-    true
+    util::write(path, &cleaned).is_ok()
 }
 
 fn text_contains_node(text: &str) -> bool {
