@@ -16,12 +16,13 @@ Rust 版把 shell 版的全部业务逻辑迁到 `src/`，运行时只有一个�
 | `src/core.rs` | 内核解压/查找/校验/下载/版本探测、`format`/`check` 调用 | `libs/core_tools.sh`、`starts/check_core.sh` |
 | `src/geo.rs` | CN-IP/规则集检查下载、ipset restore 生成 | `starts/check_geo.sh`、`starts/check_cnip.sh` |
 | `src/firewall.rs` | Tproxy/iptables/DNS 劫持/QUIC 的启动与停止计划 + 执行 | `starts/fw_getlanip.sh`、`fw_iptables.sh`、`fw_start.sh`、`fw_stop.sh` |
-| `src/singbox/modify.rs` | 配置片段装配、自定义 jsons 覆盖、`sing-box check`、订阅下载 | `starts/singbox_modify.sh`、`starts/singbox_config_check.sh`、`starts/core_config.sh` |
+| `src/singbox/modify.rs` | 配置片段装配、自定义 jsons 覆盖、内核 `check` 校验、订阅下载 | `starts/singbox_modify.sh`、`starts/singbox_config_check.sh`、`starts/core_config.sh` |
 | `src/singbox/dns.rs` | DNS 服务器字符串解析、fake-ip 过滤列表分类 | `singbox_modify.sh` 内部函数 |
 | `src/service.rs` | `start` / `stop` / `restart`、bfstart / afstart / start_error 编排 | `start.sh`、`starts/bfstart.sh`、`afstart.sh`、`start_legacy.sh`、`start_error.sh` |
 | `src/status.rs` | 运行状态、host 探测、端口占用检查 | `menus/running_status.sh`、`menus/check_port.sh`、`menu.sh` 的 `ckstatus` |
 | `src/install.rs` | 初始化安装目录、profile 快捷命令、卸载 | `init.sh`、`menus/uninstall.sh` |
 | `src/update.rs` | 检查更新、更新脚本/内核/数据库 | `menus/9_upgrade.sh` 的非交互部分 |
+| `src/version.rs` | 本机/远端版本清单（`bin/version`）解析与比较 | `menus/9_upgrade.sh` 的版本读取 |
 | `src/menu/*` | 各级交互菜单 | `menu.sh`、`menus/*.sh` |
 | `shim/start.sh`、`shim/menu.sh` | 兼容转发壳（只做 `exec`） | 无（shell 版本体即入口） |
 
