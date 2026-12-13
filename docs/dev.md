@@ -108,7 +108,10 @@ CRASHDIR=/usr/share/ShellCrash crash __fw-plan stop   # 停止计划
 
 ## 发布流程（纯本地，与 shell 版一致）
 
-1. 更新 `version`、`bin/version`（内核/数据库版本）并提交资产
+1. 更新资产并提交：把 CrashCore-Rs 的 `dist/CrashCore-linux-arm64-musl.tar.gz`
+   （内核 `tools/pack.sh` 产物，注意是 `arm64` 不是 `aarch64`）覆盖 `bin/kernel/`；
+   同步 `bin/version` 的 `kernel_v`/`GeoIP_v` 与 `version`（管理器版本）。
+   漏掉资产会出现"清单已经是新版本、下载到的还是旧内核"
 2. `tools/release.sh`：fmt + clippy + 测试 + 交叉编译 + 打包一次完成
 3. `tools/release.sh --commit` 提交运行包（`ShellCrash-Rs.tar.gz`），再手动 `git push`
 
