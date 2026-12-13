@@ -165,6 +165,9 @@ PID_FILE="$TMPDIR/shellcrash.pid"
 STOP_FILE="$TMPDIR/.kernel-stop"
 RESTART_FILE="$TMPDIR/.kernel-restarts"
 ulimit -c unlimited 2>/dev/null
+# 内核 0.13.6+ 的 tproxy UDP 流表按 RLIMIT_NOFILE 自适应（软上限常见只有 1024），
+# 这里先抬到 4096；硬上限不足时 ulimit 会失败，保持原值（内核自己再抬到硬上限并告警）。
+ulimit -n 4096 2>/dev/null
 echo "[$(date '+%Y-%m-%d %H:%M:%S')] supervisor started pid=$$" >> "$EXIT_LOG"
 while :; do
     [ -f "$STOP_FILE" ] && break

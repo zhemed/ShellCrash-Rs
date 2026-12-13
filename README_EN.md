@@ -8,7 +8,7 @@ binary (`crash`) instead of 30+ shell scripts.
 Config format, install directory, command entry points and autostart conventions are identical
 to the shell version, so an in-place upgrade/downgrade is possible.
 
-Current versions: kernel **0.13.4**, manager **2.2.18** (`crash -v`). `1.13.18` is only kept as
+Current versions: kernel **0.13.7**, manager **2.2.19** (`crash -v`). `1.13.18` is only kept as
 a config-format reference in docs/tests and never appears in version output.
 
 ## Features
