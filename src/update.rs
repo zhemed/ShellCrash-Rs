@@ -17,7 +17,8 @@ pub fn checkupdate(ctx: &Ctx) -> Option<RemoteVersion> {
     let _ = std::io::Write::flush(&mut std::io::stdout());
     let path = ctx.tmpdir.join("version_new");
     let _ = util::mkdir_p(&ctx.tmpdir);
-    if net::get_bin(ctx, &path, "bin/version", &FetchOpts::quiet()) {
+    // 清单走分支：固定提交号会把已安装版本锁死在打包时的清单上。
+    if net::get_branch(ctx, &path, "bin/version", &FetchOpts::quiet()) {
         let version = RemoteVersion::from_file(&path);
         util::remove_file(&path);
         if version.versionsh.is_empty() && version.kernel_v.is_empty() {

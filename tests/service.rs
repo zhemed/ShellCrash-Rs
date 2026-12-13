@@ -189,6 +189,20 @@ fn start_and_stop_orchestration() {
     assert!(sb.tmpdir().join("jsons/inbounds.json").exists());
     assert!(sb.tmpdir().join("jsons/dns.json").exists());
 
+    // 守护脚本要给内核抬 nofile（0.13.6+ 的 UDP 流表按 RLIMIT_NOFILE 自适应）
+    let supervisor = std::fs::read_to_string(sb.tmpdir().join("kernel-supervisor.sh"))
+        .expect("未生成 kernel-supervisor.sh");
+    assert!(
+        supervisor.contains("ulimit -Hn 65535"),
+        "守护脚本未抬 hard nofile"
+    );
+    assert!(
+        supervisor.contains("ulimit -Sn 65535"),
+        "守护脚本未抬 soft nofile"
+    );
+    // 永久性故障不能每 15 秒无限重启
+    assert!(supervisor.contains("sleep 300"), "守护脚本缺少长退避");
+
     // 停止
     let status = sb.run(&["-s", "stop"]);
     assert!(status.success(), "crash -s stop 返回失败");

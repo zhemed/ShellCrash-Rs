@@ -3,7 +3,9 @@
 //! 语义对应 scripts/libs/web_get.sh 与 web_get_bin.sh：
 //! - **一律直连**：不使用内核/本机代理（下载逻辑完全由管理器负责）；
 //! - 优先使用支持 `--show-progress` 的 wget，其次 curl，最后退化到普通 wget；
-//! - 本项目托管的 bin/ 资产固定到打包提交号，避免分支缓存问题。
+//! - 数据库/规则集资产固定到打包提交号（`assets.conf`），避免分支缓存与内容漂移；
+//! - 版本清单与内核走分支地址：固定提交号是打包时的快照，用它取清单会让老装
+//!   永远只看到"当前版本"，发现不了新发布。
 
 use std::path::Path;
 
@@ -178,13 +180,20 @@ fn curl_attempt(
     }
 }
 
-/// 下载项目内部文件（bin/ 资产固定到提交号）。
+/// 按分支地址下载（跳过 `assets.conf` 的固定提交号）。
+///
+/// 版本清单与内核必须用这个：否则已安装的旧版本会一直从打包时的提交号取到
+/// 旧清单，更新菜单永远显示"已是最新"。
+pub fn get_branch(ctx: &Ctx, dest: &Path, remote_path: &str, opts: &FetchOpts) -> bool {
+    let remote = remote_path.trim_start_matches('/');
+    let url = format!("{}/{}", ctx.update_url(), remote);
+    webget(ctx, dest, &url, opts)
+}
+
+/// 下载项目内部文件（数据库/规则集资产固定到提交号，其余走分支）。
 pub fn get_bin(ctx: &Ctx, dest: &Path, remote_path: &str, opts: &FetchOpts) -> bool {
     let remote = remote_path.trim_start_matches('/');
-    if remote.starts_with("bin/kernel/")
-        || remote.starts_with("bin/geodata/")
-        || remote == "bin/version"
-    {
+    if remote.starts_with("bin/geodata/") {
         let commit = ctx.core_assets_commit();
         let url = if commit.is_empty() {
             format!("{}/{}", ctx.update_url(), remote)
@@ -195,8 +204,7 @@ pub fn get_bin(ctx: &Ctx, dest: &Path, remote_path: &str, opts: &FetchOpts) -> b
             return true;
         }
     }
-    let url = format!("{}/{}", ctx.update_url(), remote);
-    webget(ctx, dest, &url, opts)
+    get_branch(ctx, dest, remote, opts)
 }
 
 /// 下载内核配置文件等外部链接。

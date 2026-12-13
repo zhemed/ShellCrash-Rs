@@ -248,12 +248,35 @@ pub fn core_webget(ctx: &mut Ctx) -> CoreCheck {
     }
     let cpucore = ctx.get_or("cpucore", "arm64").to_string();
     let dest = ctx.tmpdir.join("Coretmp.tar.gz");
-    let remote = format!("bin/kernel/CrashCore-linux-{cpucore}-musl.tar.gz");
-    if !net::get_bin(ctx, &dest, &remote, &FetchOpts::quiet()) {
-        util::remove_file(&dest);
-        return CoreCheck::Download;
+    // 内核走分支而不是固定提交号：否则老装"更新内核"只会从打包快照里
+    // 重新装回同一个旧内核。
+    for remote in kernel_asset_names(&cpucore) {
+        if net::get_branch(ctx, &dest, &remote, &FetchOpts::quiet()) {
+            return core_check(ctx, &dest, Some("tar.gz"));
+        }
     }
-    core_check(ctx, &dest, Some("tar.gz"))
+    util::remove_file(&dest);
+    CoreCheck::Download
+}
+
+/// 内核资产候选名。
+///
+/// 管理器约定 `arm64`，而内核仓库 `tools/pack.sh` 产出的文件名用目标三连里的
+/// `aarch64`；两种都试一次，避免每次发版手工改名、忘了就 404。
+fn kernel_asset_names(cpucore: &str) -> Vec<String> {
+    let mut archs = vec![cpucore.to_string()];
+    let alias = match cpucore {
+        "arm64" => "aarch64",
+        "aarch64" => "arm64",
+        _ => "",
+    };
+    if !alias.is_empty() {
+        archs.push(alias.to_string());
+    }
+    archs
+        .into_iter()
+        .map(|arch| format!("bin/kernel/CrashCore-linux-{arch}-musl.tar.gz"))
+        .collect()
 }
 
 /// 启动前检查内核文件（缺失则下载）。
@@ -322,7 +345,30 @@ pub fn core_path(ctx: &Ctx) -> PathBuf {
 
 #[cfg(test)]
 mod tests {
-    use super::parse_version_output;
+    use super::{kernel_asset_names, parse_version_output};
+
+    #[test]
+    fn kernel_asset_names_cover_arch_aliases() {
+        assert_eq!(
+            kernel_asset_names("arm64"),
+            vec![
+                "bin/kernel/CrashCore-linux-arm64-musl.tar.gz".to_string(),
+                "bin/kernel/CrashCore-linux-aarch64-musl.tar.gz".to_string(),
+            ]
+        );
+        assert_eq!(
+            kernel_asset_names("aarch64"),
+            vec![
+                "bin/kernel/CrashCore-linux-aarch64-musl.tar.gz".to_string(),
+                "bin/kernel/CrashCore-linux-arm64-musl.tar.gz".to_string(),
+            ]
+        );
+        // 未知架构不做别名猜测，避免请求无关文件
+        assert_eq!(
+            kernel_asset_names("mips"),
+            vec!["bin/kernel/CrashCore-linux-mips-musl.tar.gz".to_string()]
+        );
+    }
 
     #[test]
     fn parses_rust_kernel_version() {

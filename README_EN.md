@@ -8,7 +8,7 @@ binary (`crash`) instead of 30+ shell scripts.
 Config format, install directory, command entry points and autostart conventions are identical
 to the shell version, so an in-place upgrade/downgrade is possible.
 
-Current versions: kernel **0.13.7**, manager **2.2.19** (`crash -v`). `1.13.18` is only kept as
+Current versions: kernel **0.13.7**, manager **2.2.20** (`crash -v`). `1.13.18` is only kept as
 a config-format reference in docs/tests and never appears in version output.
 
 ## Features
@@ -20,7 +20,8 @@ a config-format reference in docs/tests and never appears in version output.
 - IPv6 support, CN-IP bypass, QUIC filtering, LAN MAC/IP allow/deny lists, common-port filtering
 - iKuai integration: managed autostart block in the platform `/init` (or a fixed hook file)
 - All resources (core, geodata, rule-set) hosted by this repository, updated via `update_url`
-  (zrco mirror by default)
+  (zrco mirror by default); the version manifest and kernel follow the branch so new
+  releases are discovered, while geodata/rule-set stay pinned to the packaging commit
 - Config assembly (fake-ip DNS, route rules, outbound merge, custom JSON overrides + kernel
   `check`) implemented in Rust with `serde_json`
 

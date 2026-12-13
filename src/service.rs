@@ -165,9 +165,10 @@ PID_FILE="$TMPDIR/shellcrash.pid"
 STOP_FILE="$TMPDIR/.kernel-stop"
 RESTART_FILE="$TMPDIR/.kernel-restarts"
 ulimit -c unlimited 2>/dev/null
-# 内核 0.13.6+ 的 tproxy UDP 流表按 RLIMIT_NOFILE 自适应（软上限常见只有 1024），
-# 这里先抬到 4096；硬上限不足时 ulimit 会失败，保持原值（内核自己再抬到硬上限并告警）。
-ulimit -n 4096 2>/dev/null
+# 内核 0.13.6+ 的 tproxy UDP 流表按 RLIMIT_NOFILE 自适应（init 继承来的软上限常见只有
+# 1024）。root 可以把 hard 一起抬到 65535，再拉平 soft；BusyBox 不支持 -H/-S 时退回 -n。
+ulimit -Hn 65535 2>/dev/null
+ulimit -Sn 65535 2>/dev/null || ulimit -n 4096 2>/dev/null
 echo "[$(date '+%Y-%m-%d %H:%M:%S')] supervisor started pid=$$" >> "$EXIT_LOG"
 while :; do
     [ -f "$STOP_FILE" ] && break
@@ -184,7 +185,14 @@ while :; do
     N=$(cat "$RESTART_FILE" 2>/dev/null || echo 0)
     N=$((N+1))
     echo "$N" > "$RESTART_FILE"
-    if [ "$N" -le 20 ]; then sleep 3; else sleep 15; fi
+    if [ "$N" -le 20 ]; then
+        sleep 3
+    elif [ "$N" -le 50 ]; then
+        sleep 15
+    else
+        [ "$N" -eq 51 ] && echo "[$(date '+%Y-%m-%d %H:%M:%S')] kernel restarted 50 times; backing off to 300s (check CrashCore.log)" >> "$EXIT_LOG"
+        sleep 300
+    fi
 done
 echo "[$(date '+%Y-%m-%d %H:%M:%S')] supervisor stopped" >> "$EXIT_LOG"
 "#;

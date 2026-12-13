@@ -16,7 +16,8 @@ Rust 二进制 `crash`。
 - 仅劫持局域网流量（不改本机流量、无旁路由转发）
 - 支持 IPv6、CN-IP 绕过、QUIC 过滤、局域网黑白名单、常用端口过滤
 - 与 iKuai 平台集成：`/init` 启动钩子，按平台约定开机自启（尊重 `.dis_startup`）
-- 内核、CN-IP、规则集等资源由本仓库托管，更新统一走 `update_url`（默认 zrco 镜像）
+- 内核、CN-IP、规则集等资源由本仓库托管，更新统一走 `update_url`（默认 zrco 镜像）；
+  版本清单与内核按分支更新（能发现新发布），数据库/规则集按打包时的固定提交号下载
 - 配置装配（DNS fake-ip、路由规则、出站合并、自定义 jsons 覆盖/校验）全部由 Rust 实现，
   并保留内核 `check` 兜底校验
 
@@ -25,7 +26,7 @@ Rust 二进制 `crash`。
 | 版本 | 含义 | 位置 |
 |---|---|---|
 | `0.13.7` | CrashCore-Rs 内核版本（唯一内核版本号） | 内核 `version` 输出；管理器 `core_v`、内核更新菜单 |
-| `2.2.19` | ShellCrash-Rs 管理器版本 | `crash -v`、`$CRASHDIR/version` |
+| `2.2.20` | ShellCrash-Rs 管理器版本 | `crash -v`、`$CRASHDIR/version` |
 
 > `1.13.18` 只作为"配置格式参考"保留在文档/测试中，不再出现在任何版本输出或更新比较里。
 
@@ -110,7 +111,7 @@ crash -u     # 卸载
 内核由 `$TMPDIR/kernel-supervisor.sh` 守护启动：
 
 - 每次退出把时间、退出码、信号写入 `$TMPDIR/CrashCore-exit.log`，异常退出自动重启（前 20 次间隔
-  3 秒，之后 15 秒），避免崩溃后长时间断网
+  3 秒，其后 30 次 15 秒，再往后退避到 300 秒并记一条 ERROR），避免崩溃后长时间断网
 - 内核日志在 `$TMPDIR/CrashCore.log`（追加写，每次启动以 `CrashCore-Rs <版本> starting` 行标记新实例）
 - 0.7.2 起自带崩溃诊断：致命信号写 `$TMPDIR/CrashCore-crash.log`，尽量打开 core dump 与内核
   `exception-trace`，每 10 分钟记录一次 `health: rss=... threads=... fds=...`

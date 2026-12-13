@@ -395,6 +395,9 @@ impl Ctx {
     }
 
     /// 打包时注入的资产固定提交号；为空时回退到分支地址。
+    ///
+    /// 只用于数据库/规则集（`bin/geodata/`）：版本清单与内核走分支，
+    /// 否则已安装的旧版本会被锁在打包时的快照上，发现不了新发布。
     pub fn core_assets_commit(&self) -> String {
         self.assets
             .get("core_assets_commit")
