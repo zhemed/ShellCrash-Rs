@@ -9,7 +9,7 @@ Rust 二进制 `crash`。
 ## 特性
 
 - 仅服务本机 iKuai（arm64，musl 用户态）
-- 默认搭载 **CrashCore-Rs 0.13.10**（Rust 重写、IPv4-only 子集内核；配置格式沿用 sing-box 子集，
+- 默认搭载 **CrashCore-Rs 0.13.11**（Rust 重写、IPv4-only 子集内核；配置格式沿用 sing-box 子集，
   但版本号只报内核自身版本）；启动按内核二进制自动识别类型，检测到官方 Go 内核（回滚场景）会自动
   退回 `::` 监听、remote 规则集等官方写法，两种内核共用同一套管理器与用户配置
 - Tproxy 透明代理（TCP + UDP），iptables 后端
@@ -25,8 +25,8 @@ Rust 二进制 `crash`。
 
 | 版本 | 含义 | 位置 |
 |---|---|---|
-| `0.13.10` | CrashCore-Rs 内核版本（唯一内核版本号） | 内核 `version` 输出；管理器 `core_v`、内核更新菜单 |
-| `2.2.23` | ShellCrash-Rs 管理器版本 | `crash -v`、`$CRASHDIR/version` |
+| `0.13.11` | CrashCore-Rs 内核版本（唯一内核版本号） | 内核 `version` 输出；管理器 `core_v`、内核更新菜单 |
+| `2.2.24` | ShellCrash-Rs 管理器版本 | `crash -v`、`$CRASHDIR/version` |
 
 > `1.13.18` 只作为"配置格式参考"保留在文档/测试中，不再出现在任何版本输出或更新比较里。
 
@@ -141,7 +141,7 @@ crash -u     # 卸载
 - 需要调整时，在自定义 `jsons/dns.json`（完整覆盖文件）里给 `type: "fakeip"` 的 server 加
   `"cache_capacity": 4096`（不写或 `0` = 默认 16384）
 
-## 嗅探能力边界（内核 0.13.10）
+## 嗅探能力边界（内核 0.13.11）
 
 - TCP：TLS ClientHello SNI、HTTP Host（含分片 ClientHello 重组）
 - UDP：QUIC Initial 的 SNI（含跨包重组、陈旧 fake-ip 用 SNI 覆盖成域名）；STUN / DTLS / BitTorrent
